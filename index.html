@@ -1,0 +1,3179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Interactive map comparing Rwanda's HPV vaccination experience with Nigeria's rollout and the practical steps needed for long-term delivery." />
+  <title>HPV Vaccination in Rwanda and Nigeria</title>
+
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"
+  />
+
+  <style>
+    :root {
+      --navy: #1a365d;
+      --navy-dark: #102a43;
+      --blue: #0072b2;
+      --sky: #56b4e9;
+      --teal: #009e73;
+      --gold: #e69f00;
+      --orange: #d55e00;
+      --purple: #7b61a8;
+      --red: #b83232;
+      --ink: #172033;
+      --muted: #64748b;
+      --line: #d9e2ec;
+      --panel: #ffffff;
+      --soft: #f3f6f9;
+      --soft-blue: #eaf4fb;
+      --soft-green: #e9f7f1;
+      --soft-gold: #fff7df;
+      --sidebar-width: 380px;
+      --shadow: 0 10px 28px rgba(26, 54, 93, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; }
+    body {
+      overflow: hidden;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: #dce6ed;
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+    a { color: var(--blue); }
+
+    :focus-visible {
+      outline: 3px solid rgba(0, 114, 178, 0.35);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .app { width: 100%; height: 100%; }
+
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 1100;
+      display: flex;
+      width: var(--sidebar-width);
+      height: 100%;
+      flex-direction: column;
+      background: var(--soft);
+      border-right: 1px solid var(--line);
+      box-shadow: 4px 0 20px rgba(26, 54, 93, 0.12);
+    }
+
+    .sidebar-header {
+      flex: 0 0 auto;
+      padding: 18px 18px 15px;
+      color: #fff;
+      background:
+        radial-gradient(circle at 90% 5%, rgba(255,255,255,0.15), transparent 28%),
+        linear-gradient(145deg, var(--navy), var(--navy-dark));
+    }
+
+    .header-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .eyebrow {
+      margin: 0 0 6px;
+      font-size: 0.68rem;
+      font-weight: 850;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      opacity: 0.78;
+    }
+    .sidebar-header h1 { margin: 0; font-size: 1.25rem; line-height: 1.2; letter-spacing: -0.02em; }
+    .sidebar-header p { margin: 8px 0 0; font-size: 0.78rem; line-height: 1.45; opacity: 0.84; }
+    .close-drawer { display: none; border: 0; border-radius: 8px; background: rgba(255,255,255,0.12); color: #fff; width: 36px; height: 36px; cursor: pointer; }
+
+    .mode-switcher {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      margin-top: 13px;
+    }
+    .mode-btn {
+      min-height: 42px;
+      padding: 7px 6px;
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 9px;
+      color: #fff;
+      font-size: 0.69rem;
+      font-weight: 800;
+      line-height: 1.15;
+      cursor: pointer;
+      background: rgba(255,255,255,0.08);
+    }
+    .mode-btn:hover, .mode-btn.active { background: #fff; color: var(--navy); border-color: #fff; }
+
+    .mode-btn[aria-pressed="true"] { background: #fff; color: var(--navy); border-color: #fff; }
+    .mode-name { display: block; font-size: 0.75rem; font-weight: 900; }
+    .mode-subtitle { display: block; margin-top: 2px; font-size: 0.58rem; font-weight: 700; opacity: 0.78; }
+
+    .mode-context {
+      flex: 0 0 auto;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 5px 9px;
+      align-items: center;
+      padding: 10px 12px;
+      background: #f8fbfd;
+      border-bottom: 1px solid var(--line);
+    }
+    .mode-context-badge {
+      grid-row: 1 / span 2;
+      display: grid;
+      min-width: 54px;
+      min-height: 42px;
+      place-items: center;
+      padding: 6px 8px;
+      color: #fff;
+      background: var(--blue);
+      border-radius: 10px;
+      font-size: 0.62rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-align: center;
+      text-transform: uppercase;
+    }
+    .mode-context[data-mode="nigeria"] .mode-context-badge { background: var(--teal); }
+    .mode-context[data-mode="compare"] .mode-context-badge { background: var(--purple); }
+    .mode-context strong { color: var(--navy); font-size: 0.76rem; line-height: 1.2; }
+    .mode-context span { color: var(--muted); font-size: 0.62rem; line-height: 1.35; }
+
+    .tab-btn[hidden], [data-country-content][hidden], .location-card[hidden] { display: none !important; }
+    .tab-btn.mode-specific::before {
+      display: inline-block;
+      margin-right: 5px;
+      font-size: 0.58rem;
+      font-weight: 900;
+      content: attr(data-mode-mark);
+      opacity: 0.78;
+    }
+
+    .rollout-status-grid { display: grid; gap: 7px; margin-top: 9px; }
+    .rollout-status-item {
+      display: grid;
+      grid-template-columns: 58px 1fr;
+      gap: 9px;
+      align-items: start;
+      padding: 9px;
+      background: #f8fbfd;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+    .rollout-status-item time {
+      color: #07664c;
+      font-size: 0.62rem;
+      font-weight: 900;
+      line-height: 1.25;
+      text-transform: uppercase;
+    }
+    .rollout-status-item strong { display: block; color: var(--navy); font-size: 0.7rem; line-height: 1.3; }
+    .rollout-status-item span { display: block; margin-top: 3px; color: var(--muted); font-size: 0.62rem; line-height: 1.35; }
+
+    .data-status-list { display: grid; gap: 7px; margin-top: 9px; }
+    .data-status-row {
+      display: grid;
+      grid-template-columns: 24px 1fr;
+      gap: 8px;
+      align-items: start;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #fff;
+    }
+    .data-status-icon {
+      display: grid;
+      width: 22px;
+      height: 22px;
+      place-items: center;
+      border-radius: 50%;
+      font-size: 0.65rem;
+      font-weight: 900;
+    }
+    .data-status-icon.available { color: #075b44; background: #dff5eb; }
+    .data-status-icon.pending { color: #714700; background: #fff4d8; }
+    .data-status-row strong { display: block; color: var(--navy); font-size: 0.68rem; }
+    .data-status-row span { display: block; margin-top: 2px; color: var(--muted); font-size: 0.61rem; line-height: 1.35; }
+
+    .tab-strip {
+      display: flex;
+      flex: 0 0 auto;
+      gap: 6px;
+      padding: 9px 10px;
+      overflow-x: auto;
+      background: #fff;
+      border-bottom: 1px solid var(--line);
+      scrollbar-width: thin;
+    }
+    .tab-btn {
+      flex: 0 0 auto;
+      padding: 7px 9px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: #475569;
+      background: #fff;
+      font-size: 0.68rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn[aria-selected="true"] { color: #fff; background: var(--blue); border-color: var(--blue); }
+
+    .sidebar-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 14px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #aab8c4 transparent;
+    }
+
+    .tab-panel[hidden] { display: none !important; }
+    .tab-panel { animation: panelIn 160ms ease; }
+    @keyframes panelIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+    .section-kicker {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: 0.68rem;
+      font-weight: 850;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .panel-title { margin: 0 0 10px; color: var(--navy); font-size: 1.05rem; line-height: 1.25; }
+    .panel-intro { margin: 0 0 12px; color: #4b5f73; font-size: 0.8rem; line-height: 1.5; }
+
+    .card {
+      margin-bottom: 10px;
+      padding: 13px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      box-shadow: 0 4px 14px rgba(26,54,93,0.06);
+    }
+    .card h3 { margin: 0 0 7px; color: var(--navy); font-size: 0.88rem; line-height: 1.3; }
+    .card p { margin: 0; color: #506276; font-size: 0.76rem; line-height: 1.5; }
+    .card + .card { margin-top: 10px; }
+
+    .question-card {
+      padding: 14px;
+      color: #fff;
+      background: linear-gradient(135deg, var(--navy), #284e7c);
+      border: 0;
+    }
+    .question-card h3, .question-card p { color: #fff; }
+    .question-card p { opacity: 0.9; }
+
+    .summary-card { position: relative; overflow: hidden; }
+    .summary-card.rwanda { border-left: 5px solid var(--blue); }
+    .summary-card.nigeria { border-left: 5px solid var(--teal); }
+    .summary-card .country-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 7px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 0.63rem;
+      font-weight: 850;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .rwanda .country-tag { color: #084f7a; background: var(--soft-blue); }
+    .nigeria .country-tag { color: #07664c; background: var(--soft-green); }
+
+    .source-chip, .type-chip {
+      display: inline-flex;
+      align-items: center;
+      margin-top: 8px;
+      padding: 3px 7px;
+      border-radius: 999px;
+      font-size: 0.61rem;
+      font-weight: 800;
+      line-height: 1.25;
+    }
+    .source-chip { color: #40566d; background: #eef2f6; border: 1px solid #dde5ec; }
+    .type-chip.estimated { color: #715500; background: #fff4cc; }
+    .type-chip.reported { color: #075b44; background: #dff5eb; }
+    .type-chip.target { color: #7b3d00; background: #ffe9d6; }
+    .type-chip.observed { color: #084f7a; background: #e1f0fa; }
+    .type-chip.illustrative { color: #5b4380; background: #eee8f8; }
+
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+    .stat-card {
+      min-height: 112px;
+      padding: 11px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    .stat-card strong { display: block; color: var(--navy); font-size: 1.35rem; line-height: 1; letter-spacing: -0.035em; }
+    .stat-card .stat-label { display: block; margin-top: 6px; color: #4f6174; font-size: 0.68rem; line-height: 1.35; }
+    .stat-card .stat-meta { display: block; margin-top: 7px; color: var(--muted); font-size: 0.59rem; line-height: 1.3; }
+
+    .thesis {
+      padding: 14px;
+      color: #173b2f;
+      background: linear-gradient(135deg, #e6f7ef, #f7fcfa);
+      border: 1px solid #b9e2d2;
+      border-radius: 13px;
+      font-size: 0.79rem;
+      font-weight: 750;
+      line-height: 1.5;
+    }
+
+    .takeaway {
+      margin-top: 10px;
+      padding: 10px 12px;
+      color: #5c4300;
+      background: var(--soft-gold);
+      border-left: 4px solid var(--gold);
+      border-radius: 9px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      line-height: 1.4;
+    }
+
+    .bullet-list { margin: 8px 0 0; padding-left: 18px; }
+    .bullet-list li { margin: 5px 0; color: #506276; font-size: 0.75rem; line-height: 1.45; }
+
+    .location-list { display: grid; gap: 8px; margin-top: 10px; }
+    .location-card {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr) 18px;
+      align-items: center;
+      width: 100%;
+      min-height: 64px;
+      padding: 9px;
+      text-align: left;
+      cursor: pointer;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+    }
+    .location-card:hover { border-color: #8ac1dd; box-shadow: 0 5px 14px rgba(26,54,93,0.08); }
+    .location-card.active { background: var(--soft-blue); border-color: var(--blue); box-shadow: 0 0 0 2px rgba(0,114,178,0.08); }
+    .location-icon { display: grid; width: 30px; height: 30px; place-items: center; color: #fff; border-radius: 9px; font-size: 0.72rem; font-weight: 900; }
+    .location-copy { min-width: 0; padding: 0 7px; }
+    .location-copy strong { display: block; color: var(--navy); font-size: 0.76rem; line-height: 1.25; }
+    .location-copy span { display: block; margin-top: 3px; color: var(--muted); font-size: 0.64rem; line-height: 1.3; }
+    .location-arrow { color: #9aabba; font-weight: 900; }
+
+    .who-grid { display: grid; gap: 7px; margin-top: 9px; }
+    .who-target { display: grid; grid-template-columns: 44px 1fr; gap: 9px; align-items: center; padding: 9px; background: #f8fbfd; border: 1px solid var(--line); border-radius: 10px; }
+    .who-target strong { display: grid; width: 42px; height: 42px; place-items: center; color: #fff; background: var(--navy); border-radius: 50%; font-size: 0.76rem; }
+    .who-target span { color: #4c5f73; font-size: 0.7rem; line-height: 1.35; }
+
+    .dimension-grid { display: grid; gap: 8px; }
+    .dimension-card { padding: 11px; border: 1px solid var(--line); border-radius: 11px; background: #fff; }
+    .dimension-card h4 { margin: 0 0 5px; color: var(--navy); font-size: 0.78rem; }
+    .dimension-card p { margin: 0; color: #53667a; font-size: 0.7rem; line-height: 1.4; }
+
+    .layer-list { display: grid; gap: 7px; margin-top: 10px; }
+    .layer-row {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 9px;
+      align-items: start;
+      padding: 9px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+    .layer-row input { margin-top: 2px; }
+    .layer-row strong { display: block; color: var(--navy); font-size: 0.72rem; }
+    .layer-row span { display: block; margin-top: 2px; color: var(--muted); font-size: 0.62rem; line-height: 1.35; }
+    .layer-row.unavailable { opacity: 0.67; background: #f7f9fb; }
+    .layer-panel-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin:12px 0 8px; }
+    .layer-panel-head h3 { margin:0; color:var(--navy); font-size:0.82rem; }
+    .layer-panel-head p { margin:3px 0 0; color:var(--muted); font-size:0.63rem; line-height:1.4; }
+    .map-data-note { margin:9px 0 12px; padding:9px 10px; color:#4f6276; background:#f8fbfd; border:1px solid var(--line); border-radius:9px; font-size:0.63rem; line-height:1.45; }
+    .map-data-note strong { color:var(--navy); }
+    .layer-row[hidden] { display:none !important; }
+
+    .story-shell, .timeline-shell, .simulation-shell { padding: 13px; background: #fff; border: 1px solid var(--line); border-radius: 13px; }
+    .progress-line { height: 7px; overflow: hidden; background: #e8eef3; border-radius: 999px; }
+    .progress-line > span { display: block; height: 100%; background: linear-gradient(90deg, var(--blue), var(--teal)); border-radius: inherit; transition: width 180ms ease; }
+    .step-meta { display: flex; justify-content: space-between; gap: 10px; margin: 8px 0; color: var(--muted); font-size: 0.65rem; font-weight: 750; }
+    .story-title { margin: 8px 0 6px; color: var(--navy); font-size: 0.95rem; }
+    .story-copy { margin: 0; color: #4f6276; font-size: 0.76rem; line-height: 1.5; }
+
+
+    .story-path-card {
+      margin-top: 10px;
+      padding: 12px;
+      background: linear-gradient(180deg, #f8fbfd, #ffffff);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+    }
+    .story-path-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .story-path-head h3 { margin: 0; color: var(--navy); font-size: 0.84rem; }
+    .story-path-head p { margin: 4px 0 0; color: var(--muted); font-size: 0.63rem; line-height: 1.4; }
+    .story-path-key { flex: 0 0 auto; padding: 4px 7px; color: #084f7a; background: var(--soft-blue); border: 1px solid #c3dfef; border-radius: 999px; font-size: 0.58rem; font-weight: 850; }
+    .story-path-nav { position: relative; display: grid; gap: 6px; padding-left: 3px; }
+    .story-path-nav::before {
+      position: absolute;
+      top: 15px;
+      bottom: 15px;
+      left: 17px;
+      width: 2px;
+      content: "";
+      background: linear-gradient(var(--blue), var(--teal));
+      opacity: 0.35;
+    }
+    .story-path-step {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 31px minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      width: 100%;
+      padding: 7px 8px 7px 2px;
+      text-align: left;
+      cursor: pointer;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 10px;
+    }
+    .story-path-step:hover { background: #f4f9fc; border-color: #d5e5ee; }
+    .story-path-step.active { background: var(--soft-blue); border-color: #8ac1dd; box-shadow: 0 0 0 2px rgba(0,114,178,0.06); }
+    .story-path-node {
+      display: grid;
+      width: 29px;
+      height: 29px;
+      place-items: center;
+      color: #fff;
+      background: var(--blue);
+      border: 3px solid #fff;
+      border-radius: 50%;
+      box-shadow: 0 0 0 1px #a9c7d8;
+      font-size: 0.62rem;
+      font-weight: 900;
+    }
+    .story-path-step.active .story-path-node { background: var(--teal); box-shadow: 0 0 0 4px rgba(0,158,115,0.14); }
+    .story-path-copy strong { display: block; color: var(--navy); font-size: 0.68rem; line-height: 1.25; }
+    .story-path-copy span { display: block; margin-top: 2px; color: var(--muted); font-size: 0.58rem; line-height: 1.3; }
+    .story-path-year { color: #52677b; font-size: 0.57rem; font-weight: 850; white-space: nowrap; }
+
+    .story-site-marker {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      color: #fff;
+      background: var(--blue);
+      border: 3px solid #fff;
+      border-radius: 50%;
+      box-shadow: 0 5px 14px rgba(16,42,67,0.32);
+      font-size: 0.68rem;
+      font-weight: 900;
+    }
+    .story-site-marker.active {
+      width: 42px;
+      height: 42px;
+      background: var(--teal);
+      box-shadow: 0 0 0 6px rgba(0,158,115,0.18), 0 7px 18px rgba(16,42,67,0.38);
+    }
+    .story-site-marker.context { background: var(--purple); }
+    .story-evidence-note { margin-top: 9px; padding: 8px 9px; color: #465d72; background: #eef5f8; border-radius: 8px; font-size: 0.61rem; line-height: 1.4; }
+    .story-map-cue { margin-top: 8px; padding: 9px; color: #29485f; background: #f4f9fc; border: 1px solid #d8e7ef; border-radius: 9px; font-size: 0.64rem; line-height: 1.4; }
+    .story-map-cue strong { color: var(--navy); }
+
+    .button-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; }
+    .btn {
+      min-height: 37px;
+      padding: 8px 11px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #fff;
+      color: var(--navy);
+      font-size: 0.7rem;
+      font-weight: 850;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--blue); }
+    .btn.primary { color: #fff; background: var(--blue); border-color: var(--blue); }
+    .btn.teal { color: #fff; background: var(--teal); border-color: var(--teal); }
+    .btn.warning { color: #5a3900; background: #fff2c8; border-color: #efd17a; }
+    .btn:disabled { cursor: not-allowed; opacity: 0.45; }
+
+    .timeline-list { display: grid; gap: 8px; }
+    .timeline-item {
+      width: 100%;
+      padding: 10px;
+      text-align: left;
+      cursor: pointer;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--teal);
+      border-radius: 10px;
+    }
+    .timeline-item.active { background: var(--soft-green); border-color: var(--teal); }
+    .timeline-item time { display: block; color: #07664c; font-size: 0.65rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.05em; }
+    .timeline-item strong { display: block; margin-top: 4px; color: var(--navy); font-size: 0.76rem; }
+    .timeline-item span { display: block; margin-top: 3px; color: var(--muted); font-size: 0.64rem; line-height: 1.35; }
+    .timeline-detail { margin-top: 10px; padding: 11px; background: #f7fafc; border: 1px solid var(--line); border-radius: 10px; }
+    .timeline-detail h4 { margin: 0 0 5px; color: var(--navy); font-size: 0.8rem; }
+    .timeline-detail p { margin: 0; color: #53667a; font-size: 0.7rem; line-height: 1.45; }
+
+    .choice-list { display: grid; gap: 7px; margin-top: 10px; }
+    .choice-btn {
+      width: 100%;
+      padding: 10px;
+      text-align: left;
+      cursor: pointer;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: #405468;
+      font-size: 0.7rem;
+      line-height: 1.4;
+    }
+    .choice-btn:hover { border-color: var(--blue); background: #f7fbfe; }
+    .choice-btn.correct { border-color: var(--teal); background: var(--soft-green); }
+    .choice-btn.incorrect { border-color: #d99a9a; background: #fff1f1; }
+    .feedback { margin-top: 9px; padding: 9px; border-radius: 9px; font-size: 0.69rem; line-height: 1.4; }
+    .feedback.good { color: #075b44; background: var(--soft-green); }
+    .feedback.bad { color: #7d2828; background: #fff0f0; }
+
+    .meters { display: grid; gap: 8px; margin-top: 12px; }
+    .meter-row { display: grid; grid-template-columns: 72px 1fr 38px; gap: 7px; align-items: center; }
+    .meter-row label { color: #4b5e71; font-size: 0.65rem; font-weight: 800; }
+    .meter-track { height: 9px; overflow: hidden; background: #e7edf2; border-radius: 999px; }
+    .meter-fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--blue), var(--teal)); border-radius: inherit; transition: width 160ms ease; }
+    .meter-value { color: var(--navy); font-size: 0.63rem; font-weight: 900; text-align: right; }
+    .disclaimer { margin-top: 11px; padding: 9px; color: #5b4380; background: #f2edf9; border: 1px solid #ded3ef; border-radius: 9px; font-size: 0.65rem; line-height: 1.4; }
+
+    .policy-grid { display: grid; gap: 7px; }
+    .policy-toggle { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; padding: 9px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+    .policy-toggle strong { display: block; color: var(--navy); font-size: 0.7rem; }
+    .policy-toggle span { display: block; margin-top: 2px; color: var(--muted); font-size: 0.61rem; line-height: 1.35; }
+    .readiness-card { margin: 10px 0; padding: 12px; color: #fff; background: linear-gradient(135deg, var(--purple), var(--navy)); border-radius: 12px; }
+    .readiness-card strong { display: block; font-size: 1.4rem; }
+    .readiness-card span { display: block; margin-top: 4px; font-size: 0.7rem; line-height: 1.35; opacity: 0.9; }
+    .barrier-note { margin-top: 10px; min-height: 48px; padding: 10px; color: #4c5870; background: #f7f8fc; border: 1px solid #e1e3ee; border-radius: 9px; font-size: 0.68rem; line-height: 1.4; }
+
+    .interview-card { border-left: 5px solid var(--purple); }
+    .field-list { display: grid; gap: 5px; margin-top: 8px; }
+    .field-list div { color: #506276; font-size: 0.68rem; line-height: 1.4; }
+    .field-list strong { color: var(--navy); }
+
+    details.myth-card { margin-bottom: 8px; background: #fff; border: 1px solid var(--line); border-radius: 11px; }
+    details.myth-card summary { cursor: pointer; padding: 11px; color: var(--navy); font-size: 0.75rem; font-weight: 850; }
+    .myth-body { padding: 0 11px 11px; }
+    .myth-body p { margin: 6px 0; color: #506276; font-size: 0.69rem; line-height: 1.45; }
+    .respect-note { padding: 8px; color: #6a4e00; background: #fff6d9; border-radius: 8px; font-size: 0.65rem; font-weight: 750; }
+
+    .definition-list { display: grid; gap: 7px; }
+    .definition-row { padding: 9px; background: #fff; border: 1px solid var(--line); border-radius: 9px; }
+    .definition-row strong { display: block; color: var(--navy); font-size: 0.7rem; }
+    .definition-row span { display: block; margin-top: 3px; color: var(--muted); font-size: 0.63rem; line-height: 1.4; }
+
+    .source-list { display: grid; gap: 8px; }
+    .source-card { padding: 10px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+    .source-card h4 { margin: 0; color: var(--navy); font-size: 0.74rem; line-height: 1.35; }
+    .source-card p { margin: 5px 0 0; color: #5a6c7f; font-size: 0.63rem; line-height: 1.4; }
+    .source-card a { display: inline-block; margin-top: 6px; font-size: 0.63rem; font-weight: 800; }
+
+    .chart-card { padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+    .chart-title { margin: 0 0 4px; color: var(--navy); font-size: 0.82rem; }
+    .chart-subtitle { margin: 0 0 10px; color: var(--muted); font-size: 0.62rem; line-height: 1.35; }
+    .bar-group { display: grid; gap: 9px; }
+    .bar-line { display: grid; grid-template-columns: 68px 1fr 62px; gap: 7px; align-items: center; }
+    .bar-line span:first-child { color: #4d6074; font-size: 0.64rem; font-weight: 800; }
+    .bar-track { height: 14px; background: #edf1f5; border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; min-width: 2px; }
+    .bar-fill.rwanda { background: repeating-linear-gradient(45deg, var(--blue), var(--blue) 6px, var(--sky) 6px, var(--sky) 12px); }
+    .bar-fill.nigeria { background: repeating-linear-gradient(45deg, var(--teal), var(--teal) 6px, #49b996 6px, #49b996 12px); }
+    .bar-value { color: var(--navy); font-size: 0.62rem; font-weight: 900; text-align: right; }
+
+    .hpv-explainer-card {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid #bcd9eb;
+      background: linear-gradient(145deg, #f5fbff, #ffffff);
+    }
+    .hpv-explainer-card::after {
+      position: absolute;
+      right: -30px;
+      top: -34px;
+      width: 105px;
+      height: 105px;
+      content: "HPV";
+      display: grid;
+      place-items: end start;
+      padding: 0 0 18px 18px;
+      color: rgba(0,114,178,0.13);
+      border: 18px solid rgba(0,114,178,0.07);
+      border-radius: 50%;
+      font-size: 1rem;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+    }
+    .hpv-explainer-card > * { position: relative; z-index: 1; }
+    .explainer-points { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 9px; }
+    .explainer-point { padding: 8px; background: rgba(255,255,255,0.86); border: 1px solid #dceaf3; border-radius: 9px; color: #506276; font-size: 0.65rem; line-height: 1.4; }
+    .explainer-point strong { display: block; margin-bottom: 2px; color: var(--navy); font-size: 0.68rem; }
+
+    .comparison-table-card { padding: 0; overflow: hidden; }
+    .comparison-table-head { padding: 13px 13px 10px; background: linear-gradient(135deg, #f4f9fc, #fff); border-bottom: 1px solid var(--line); }
+    .comparison-table-head h3 { margin: 0; }
+    .comparison-table-head p { margin-top: 5px; }
+    .comparison-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .comparison-table { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 0.67rem; }
+    .comparison-table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .comparison-table th, .comparison-table td { padding: 10px; vertical-align: top; text-align: left; border-bottom: 1px solid #e5ebef; line-height: 1.45; }
+    .comparison-table thead th { color: #fff; background: var(--navy); font-size: 0.65rem; letter-spacing: 0.03em; }
+    .comparison-table tbody th { width: 125px; color: var(--navy); background: #f7fafc; font-weight: 850; }
+    .comparison-table td:nth-child(2) { border-left: 4px solid rgba(0,114,178,0.55); }
+    .comparison-table td:nth-child(3) { border-left: 4px solid rgba(0,158,115,0.55); }
+    .comparison-table td:nth-child(4) { background: #fffaf0; }
+    .comparison-table tr:last-child th, .comparison-table tr:last-child td { border-bottom: 0; }
+    .table-meta { display: block; margin-top: 4px; color: var(--muted); font-size: 0.58rem; line-height: 1.35; }
+    .comparison-caution { margin: 10px 13px 13px; padding: 9px; color: #6a4e00; background: #fff6d9; border-radius: 8px; font-size: 0.63rem; line-height: 1.4; }
+
+    .delivery-chain-shell { margin: 11px 0; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 13px; }
+    .delivery-chain-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; margin-bottom: 10px; }
+    .delivery-chain-head h3 { margin: 0; color: var(--navy); font-size: 0.86rem; }
+    .delivery-chain-head p { margin: 4px 0 0; color: var(--muted); font-size: 0.63rem; line-height: 1.35; }
+    .chain-country { margin-top: 12px; }
+    .chain-country:first-child { margin-top: 0; }
+    .chain-country-title { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; color: var(--navy); font-size: 0.73rem; font-weight: 900; }
+    .chain-country-title span { display: grid; width: 25px; height: 25px; place-items: center; color: #fff; border-radius: 7px; font-size: 0.58rem; }
+    .delivery-chain { display: flex; gap: 18px; padding: 2px 2px 8px; overflow-x: auto; scroll-snap-type: x proximity; }
+    .chain-step { position: relative; flex: 0 0 145px; min-height: 118px; padding: 10px; background: #f8fbfd; border: 1px solid #dbe5eb; border-radius: 11px; scroll-snap-align: start; }
+    .chain-step:not(:last-child)::after { position: absolute; top: 49%; right: -15px; content: "→"; color: #7c8fa2; font-size: 1.05rem; font-weight: 900; }
+    .chain-number { display: grid; width: 25px; height: 25px; place-items: center; margin-bottom: 7px; color: #fff; background: var(--navy); border-radius: 50%; font-size: 0.62rem; font-weight: 900; }
+    .chain-step strong { display: block; color: var(--navy); font-size: 0.69rem; line-height: 1.25; }
+    .chain-step p { margin: 4px 0 0; color: #586b7e; font-size: 0.61rem; line-height: 1.35; }
+    .chain-evidence { display: inline-block; margin-top: 7px; padding: 3px 6px; border-radius: 999px; font-size: 0.54rem; font-weight: 850; }
+    .chain-evidence.observed { color: #084f7a; background: #e1f0fa; }
+    .chain-evidence.reported { color: #075b44; background: #dff5eb; }
+    .chain-evidence.recommended { color: #5b4380; background: #eee8f8; }
+    .delivery-chain-note { margin-top: 8px; color: var(--muted); font-size: 0.6rem; line-height: 1.4; }
+
+    .trust-intro { padding: 11px; color: #173b2f; background: linear-gradient(135deg, #edf9f4, #fff); border: 1px solid #c8e7da; border-radius: 11px; font-size: 0.69rem; line-height: 1.45; }
+    .trust-signal-groups { display: grid; gap: 12px; margin: 11px 0; }
+    .trust-country-group { padding: 11px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+    .trust-country-head { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+    .trust-country-head span { display: grid; width: 27px; height: 27px; place-items: center; color: #fff; border-radius: 8px; font-size: 0.58rem; font-weight: 900; }
+    .trust-country-head strong { color: var(--navy); font-size: 0.75rem; }
+    .trust-signal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .trust-signal { padding: 9px; border: 1px solid #dfe7ed; border-radius: 9px; background: #f9fbfc; }
+    .trust-signal strong { display: block; color: var(--navy); font-size: 0.66rem; line-height: 1.3; }
+    .trust-signal p { margin: 4px 0 0; color: #5a6c7e; font-size: 0.59rem; line-height: 1.4; }
+    .signal-status { display: inline-flex; margin-top: 6px; padding: 3px 6px; border-radius: 999px; font-size: 0.53rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.03em; }
+    .signal-status.documented { color: #075b44; background: #dff5eb; }
+    .signal-status.recommended { color: #5b4380; background: #eee8f8; }
+    .signal-status.unavailable { color: #6b7280; background: #eef1f4; }
+
+    .stakeholder-grid { display: grid; gap: 10px; margin-top: 10px; }
+    .stakeholder-card { position: relative; overflow: hidden; padding: 13px; background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--purple); border-radius: 12px; }
+    .stakeholder-card.rwanda { border-left-color: var(--blue); }
+    .stakeholder-card.nigeria { border-left-color: var(--teal); }
+    .stakeholder-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+    .stakeholder-top h3 { margin: 0; color: var(--navy); font-size: 0.82rem; }
+    .evidence-badge { flex: 0 0 auto; padding: 4px 7px; border-radius: 999px; color: #5b4380; background: #eee8f8; font-size: 0.54rem; font-weight: 900; text-transform: uppercase; }
+    .stakeholder-card.nigeria .evidence-badge { color: #075b44; background: #dff5eb; }
+    .highlight-list { display: grid; gap: 6px; margin-top: 9px; }
+    .highlight-item { padding: 8px; background: #f8fafc; border-radius: 8px; color: #53667a; font-size: 0.63rem; line-height: 1.4; }
+    .highlight-item strong { color: var(--navy); }
+    .interview-takeaway { margin-top: 9px; padding: 10px; color: #0b5944; background: linear-gradient(135deg, #e4f7ef, #f8fcfa); border: 1px solid #b8e2d1; border-radius: 9px; font-size: 0.67rem; font-weight: 760; line-height: 1.45; }
+    .interview-limitation { margin-top: 9px; padding: 8px; color: #6a4e00; background: #fff6d9; border-radius: 8px; font-size: 0.6rem; line-height: 1.4; }
+    .interview-map-note { margin: 9px 2px 0; color: #718091; font-size: 0.56rem; line-height: 1.4; }
+
+    .stakeholder-top { flex-wrap: wrap; }
+    .interview-player { margin-top: 10px; padding: 12px; background: #f8fbfd; border: 1px solid #dbe5eb; border-radius: 11px; }
+    .interview-progress { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; color: var(--muted); font-size: 0.62rem; font-weight: 800; }
+    .interview-progress-bar { flex: 1 1 auto; height: 7px; background: #e4ebf0; border-radius: 999px; overflow: hidden; }
+    .interview-progress-bar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--blue), var(--teal)); border-radius: inherit; transition: width 160ms ease; }
+    .interview-rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(110px, 1fr); gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+    .interview-node { display: grid; gap: 4px; min-height: 64px; padding: 8px; text-align: left; border: 1px solid #dbe5eb; border-radius: 10px; background: #fff; color: #516577; cursor: pointer; }
+    .interview-node:hover { border-color: var(--blue); background: #f8fbff; }
+    .interview-node.active { border-color: var(--blue); background: #eaf4fb; box-shadow: 0 0 0 2px rgba(0,114,178,0.08); }
+    .interview-node span { display: grid; width: 22px; height: 22px; place-items: center; color: #fff; background: var(--navy); border-radius: 50%; font-size: 0.57rem; font-weight: 900; }
+    .interview-node small { color: inherit; font-size: 0.6rem; font-weight: 800; line-height: 1.25; }
+    .interview-detail { margin-top: 10px; padding: 11px; background: #fff; border: 1px solid #dde6ed; border-radius: 10px; }
+    .interview-detail h4 { margin: 6px 0; color: var(--navy); font-size: 0.8rem; line-height: 1.3; }
+    .interview-detail p { margin: 0; color: #53667a; font-size: 0.67rem; line-height: 1.55; }
+    .interview-detail .highlight-item { margin-top: 9px; font-size: 0.63rem; }
+    .interview-nav { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .interview-nav .btn { min-width: 90px; }
+    .interview-nav .btn[disabled] { opacity: 0.45; }
+
+    .custom-marker.resource { border-radius: 50%; background: #3b6f8e !important; color: #fff; }
+
+    .modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 12px 0; }
+    .modal-info-card { padding: 11px; background: #f7fafc; border: 1px solid var(--line); border-radius: 10px; }
+    .modal-info-card h3 { margin: 0 0 5px; color: var(--navy); font-size: 0.77rem; }
+    .modal-info-card p { margin: 0; font-size: 0.68rem; }
+
+    @media (max-width: 560px) {
+      .explainer-points, .trust-signal-grid, .modal-grid { grid-template-columns: 1fr; }
+      .chain-step { flex-basis: 132px; }
+    }
+
+    .sidebar-footer {
+      flex: 0 0 auto;
+      padding: 9px 13px;
+      color: #6b7d8f;
+      background: #fff;
+      border-top: 1px solid var(--line);
+      font-size: 0.6rem;
+      line-height: 1.35;
+    }
+
+    .map-shell { position: absolute; inset: 0 0 0 var(--sidebar-width); background: #dbe6ed; }
+    #map { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; background: radial-gradient(circle at 50% 40%, rgba(0,114,178,0.12), transparent 26%), linear-gradient(145deg, #dce8ef, #edf3f6); }
+
+    .map-fallback {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      display: grid;
+      place-items: center;
+      padding: 25px;
+      text-align: center;
+      background:
+        linear-gradient(rgba(255,255,255,0.68), rgba(255,255,255,0.68)),
+        repeating-linear-gradient(45deg, #dce7ef 0, #dce7ef 18px, #e8eff4 18px, #e8eff4 36px);
+    }
+    .fallback-panel { max-width: 520px; padding: 24px; background: rgba(255,255,255,0.96); border: 1px solid #cbd7e0; border-radius: 18px; box-shadow: var(--shadow); }
+    .fallback-panel h2 { margin: 0 0 8px; color: var(--navy); }
+    .fallback-panel p { margin: 0; color: #5b6d7e; font-size: 0.82rem; line-height: 1.55; }
+    .fallback-selection { margin-top: 13px; padding: 10px; color: var(--navy); background: var(--soft-blue); border: 1px solid #c3dfef; border-radius: 9px; font-size: 0.72rem; font-weight: 800; }
+
+    .map-toolbar {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 850;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 7px;
+      max-width: min(720px, calc(100% - 30px));
+    }
+    .map-pill, .map-tool-btn {
+      min-height: 37px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 11px;
+      color: var(--navy);
+      background: rgba(255,255,255,0.95);
+      border: 1px solid #cad6df;
+      border-radius: 999px;
+      box-shadow: 0 5px 18px rgba(26,54,93,0.12);
+      font-size: 0.68rem;
+      font-weight: 850;
+      backdrop-filter: blur(8px);
+    }
+    .map-tool-btn { cursor: pointer; }
+    .status-dot { width: 8px; height: 8px; background: var(--gold); border-radius: 50%; box-shadow: 0 0 0 3px rgba(230,159,0,0.15); }
+    .map-pill.online .status-dot { background: var(--teal); box-shadow: 0 0 0 3px rgba(0,158,115,0.16); }
+    .map-pill.offline .status-dot { background: var(--red); box-shadow: 0 0 0 3px rgba(184,50,50,0.16); }
+
+    .compare-overlay {
+      position: absolute;
+      left: 18px;
+      bottom: 18px;
+      z-index: 820;
+      width: min(720px, calc(100% - 36px));
+      max-height: 46%;
+      overflow: auto;
+      padding: 13px;
+      background: rgba(255,255,255,0.96);
+      border: 1px solid #cbd7df;
+      border-radius: 15px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(9px);
+    }
+    .compare-overlay[hidden] { display: none; }
+    .compare-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+    .compare-head h2 { margin: 0; color: var(--navy); font-size: 0.95rem; }
+    .compare-head p { margin: 4px 0 0; color: var(--muted); font-size: 0.64rem; line-height: 1.35; }
+    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 10px; }
+    .compare-country { padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+    .compare-country h3 { margin: 0 0 6px; color: var(--navy); font-size: 0.76rem; }
+    .compare-country p { margin: 4px 0; color: #53667a; font-size: 0.65rem; line-height: 1.35; }
+    .compare-warning { margin-top: 9px; padding: 8px; color: #714700; background: #fff4d8; border-radius: 8px; font-size: 0.62rem; line-height: 1.4; }
+
+    .legend-box {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      z-index: 810;
+      width: 235px;
+      padding: 11px;
+      background: rgba(255,255,255,0.95);
+      border: 1px solid #cbd7df;
+      border-radius: 12px;
+      box-shadow: 0 6px 18px rgba(26,54,93,0.12);
+      font-size: 0.62rem;
+    }
+    .legend-box h3 { margin: 0 0 7px; color: var(--navy); font-size: 0.72rem; }
+    .legend-row { display: grid; grid-template-columns: 24px 1fr; gap: 7px; align-items: center; margin: 5px 0; color: #53667a; line-height: 1.3; }
+    .legend-symbol { width: 18px; height: 18px; border: 2px solid #fff; box-shadow: 0 0 0 1px #9eb0bd; }
+    .legend-symbol.circle { border-radius: 50%; background: var(--blue); }
+    .legend-symbol.square { background: var(--purple); }
+    .legend-symbol.diamond { transform: rotate(45deg); background: var(--gold); }
+    .legend-symbol.line { height: 4px; background: repeating-linear-gradient(90deg, var(--teal), var(--teal) 6px, transparent 6px, transparent 10px); border: 0; box-shadow: none; }
+    .legend-symbol.boundary { background: rgba(0,114,178,0.08); border: 2px solid var(--blue); box-shadow: none; border-radius: 3px; }
+    .legend-symbol.resource { position: relative; border-radius: 50%; background: #3b6f8e; }
+    .legend-symbol.resource::after { position: absolute; inset: 0; display: grid; place-items: center; content: "+"; color: #fff; font-size: 0.75rem; font-weight: 900; }
+
+    .mobile-menu {
+      display: none;
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      z-index: 900;
+      min-height: 40px;
+      padding: 8px 12px;
+      color: #fff;
+      background: var(--navy);
+      border: 0;
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      font-size: 0.72rem;
+      font-weight: 850;
+      cursor: pointer;
+    }
+
+    .custom-marker-wrapper { background: transparent; border: 0; }
+    .custom-marker {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      color: #fff;
+      border: 3px solid #fff;
+      border-radius: 50% 50% 50% 12%;
+      box-shadow: 0 5px 15px rgba(16,42,67,0.3);
+      transform: rotate(-45deg);
+      font-size: 0.68rem;
+      font-weight: 900;
+    }
+    .custom-marker span { transform: rotate(45deg); }
+    .custom-marker.selected { box-shadow: 0 0 0 6px rgba(0,114,178,0.18), 0 7px 18px rgba(16,42,67,0.4); filter: brightness(1.08); }
+    .custom-marker.policy { border-radius: 50%; background: var(--gold) !important; color: #3d2b00; }
+
+    .leaflet-popup-content-wrapper { border-radius: 12px; box-shadow: 0 10px 28px rgba(26,54,93,0.2); }
+    .leaflet-popup-content { min-width: 210px; margin: 13px 15px; }
+    .popup-title { margin: 0; color: var(--navy); font-size: 0.87rem; }
+    .popup-type { margin: 4px 0 7px; color: var(--blue); font-size: 0.62rem; font-weight: 850; text-transform: uppercase; letter-spacing: 0.05em; }
+    .popup-copy { margin: 0; color: #506276; font-size: 0.7rem; line-height: 1.45; }
+    .popup-data { margin-top: 8px; padding-top: 7px; border-top: 1px solid #e5ebef; color: #64748b; font-size: 0.61rem; line-height: 1.4; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 3000;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background: rgba(15, 29, 45, 0.65);
+    }
+    .modal-backdrop[hidden] { display: none; }
+    .modal {
+      width: min(720px, 100%);
+      max-height: 86vh;
+      overflow: auto;
+      padding: 18px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.28);
+    }
+    .modal-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+    .modal h2 { margin: 0; color: var(--navy); }
+    .modal p, .modal li { color: #53667a; font-size: 0.76rem; line-height: 1.5; }
+    .modal-close { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 9px; background: #fff; cursor: pointer; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+    }
+
+    @media (max-width: 820px) {
+      :root { --sidebar-width: min(90vw, 380px); }
+      .sidebar { transform: translateX(-102%); transition: transform 180ms ease; }
+      .sidebar.open { transform: translateX(0); }
+      .close-drawer { display: inline-grid; place-items: center; }
+      .map-shell { inset: 0; }
+      .mobile-menu { display: inline-flex; align-items: center; }
+      .map-toolbar { top: 64px; }
+      .legend-box { display: none; }
+      .compare-overlay { max-height: 54%; }
+    }
+
+    @media (max-width: 560px) {
+      .stat-grid, .compare-grid { grid-template-columns: 1fr; }
+      .mode-switcher { grid-template-columns: 1fr; }
+      .map-toolbar { right: 8px; max-width: calc(100% - 16px); }
+      .map-pill, .map-tool-btn { font-size: 0.62rem; padding: 7px 9px; }
+      .compare-overlay { left: 8px; bottom: 8px; width: calc(100% - 16px); max-height: 58%; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" aria-label="Rwanda and Nigeria HPV vaccination project">
+    <aside class="sidebar" id="sidebar" aria-label="Project navigation and analysis">
+      <header class="sidebar-header">
+        <div class="header-row">
+          <div>
+            <p class="eyebrow">Global Health Project</p>
+            <h1>HPV Vaccination: Rwanda & Nigeria</h1>
+            <p>How vaccination programs move from national plans to reliable access in schools, clinics, and communities.</p>
+          </div>
+          <button class="close-drawer" id="closeDrawer" type="button" aria-label="Close sidebar">×</button>
+        </div>
+        <div class="mode-switcher" role="group" aria-label="Country mode">
+          <button class="mode-btn active" type="button" data-mode="rwanda" aria-pressed="true">
+            <span class="mode-name">Rwanda</span><span class="mode-subtitle">Exemplar</span>
+          </button>
+          <button class="mode-btn" type="button" data-mode="nigeria" aria-pressed="false">
+            <span class="mode-name">Nigeria</span><span class="mode-subtitle">Rollout & adaptation</span>
+          </button>
+          <button class="mode-btn" type="button" data-mode="compare" aria-pressed="false">
+            <span class="mode-name">Both</span><span class="mode-subtitle">Country comparison</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="mode-context" id="modeContext" data-mode="rwanda" aria-live="polite">
+        <div class="mode-context-badge" id="modeBadge">RW</div>
+        <strong id="modeTitle">Rwanda · How the program worked</strong>
+        <span id="modeDescription">Rwanda evidence, the implementation path, and comparison tools.</span>
+      </div>
+
+      <nav class="tab-strip" id="tabList" role="tablist" aria-label="Rwanda project sections">
+        <button class="tab-btn" id="tab-overview" role="tab" aria-selected="true" aria-controls="panel-overview" data-tab="overview">Rwanda Overview</button>
+        <button class="tab-btn" id="tab-political" role="tab" aria-selected="false" aria-controls="panel-political" data-tab="political">Political Will</button>
+        <button class="tab-btn" id="tab-delivery" role="tab" aria-selected="false" aria-controls="panel-delivery" data-tab="delivery">Delivery & Infrastructure</button>
+        <button class="tab-btn" id="tab-burden" role="tab" aria-selected="false" aria-controls="panel-burden" data-tab="burden">Disease Burden & Equity</button>
+        <button class="tab-btn mode-specific" id="tab-rwanda-story" role="tab" aria-selected="false" aria-controls="panel-rwanda-story" data-tab="rwanda-story" data-mode-mark="RW">Rwanda Story</button>
+        <button class="tab-btn mode-specific" id="tab-nigeria-timeline" role="tab" aria-selected="false" aria-controls="panel-nigeria-timeline" data-tab="nigeria-timeline" data-mode-mark="NG" hidden>Nigeria Timeline</button>
+        <button class="tab-btn mode-specific" id="tab-chw" role="tab" aria-selected="false" aria-controls="panel-chw" data-tab="chw" data-mode-mark="NG" hidden>Outreach Journey</button>
+        <button class="tab-btn mode-specific" id="tab-policy" role="tab" aria-selected="false" aria-controls="panel-policy" data-tab="policy" data-mode-mark="NG" hidden>Nigeria Policy Plan</button>
+        <button class="tab-btn" id="tab-interviews" role="tab" aria-selected="false" aria-controls="panel-interviews" data-tab="interviews">Interviews</button>
+        <button class="tab-btn mode-specific" id="tab-myths" role="tab" aria-selected="false" aria-controls="panel-myths" data-tab="myths" data-mode-mark="NG" hidden>Nigeria: Myths & Trust</button>
+        <button class="tab-btn" id="tab-data" role="tab" aria-selected="false" aria-controls="panel-data" data-tab="data">Data Notes</button>
+        <button class="tab-btn" id="tab-sources" role="tab" aria-selected="false" aria-controls="panel-sources" data-tab="sources">Sources</button>
+      </nav>
+
+      <div class="sidebar-body">
+        <section class="tab-panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+          <p class="section-kicker">Project Question</p>
+          <div class="card question-card">
+            <h3>Why did Rwanda achieve high HPV vaccination coverage, and what would Nigeria need to sustain equitable HPV vaccination at scale?</h3>
+            <p>Having a vaccine is only the first step. Political coordination, trusted communication, and follow-up determine whether people can actually receive it.</p>
+          </div>
+
+          <div class="card hpv-explainer-card" data-country-content="all">
+            <p class="section-kicker">HPV Context</p>
+            <h3>What does HPV vaccination prevent?</h3>
+            <p>Human papillomavirus (HPV) includes common viruses, some of which can cause cervical and other cancers. Vaccination prevents new infections with vaccine-targeted HPV types and works best before later exposure.</p>
+            <div class="explainer-points">
+              <div class="explainer-point"><strong>Prevention, not treatment</strong>The vaccine does not treat an existing HPV infection or existing cervical disease.</div>
+              <div class="explainer-point"><strong>One pillar of elimination</strong>Vaccination must be paired with screening and treatment. [S7]</div>
+            </div>
+            <div class="button-row"><button class="btn primary" id="openHpvModal" type="button">Open HPV Explainer</button></div>
+          </div>
+
+          <div class="card summary-card rwanda" data-country-content="rwanda">
+            <span class="country-tag">Rwanda · Exemplar</span>
+            <h3>Rwanda: How high coverage was achieved</h3>
+            <p>Rwanda paired national prioritization with school-based delivery, sensitization, community involvement, and follow-up for girls who were absent or not enrolled in school.</p>
+            <span class="source-chip">Implementation evidence · 2011 · [S1]</span>
+          </div>
+
+          <div class="card summary-card nigeria" data-country-content="nigeria">
+            <span class="country-tag">Nigeria · Adaptation & Scale-Up</span>
+            <h3>Nigeria: Building on a rapid national rollout</h3>
+            <p>Nigeria's rollout reflects substantial commitment and scale. The next challenge is sustaining routine delivery across a large federal system while reaching girls in and out of school.</p>
+            <span class="source-chip">Introduction 2023 [S5] · Milestone 2025 [S6]</span>
+          </div>
+
+          <div class="stat-grid" aria-label="Key comparison statistics">
+            <div class="stat-card" data-country-content="rwanda">
+              <strong>93.23%</strong>
+              <span class="stat-label">Full three-dose course among Grade 6 girls</span>
+              <span class="stat-meta">Observed coverage · Rwanda · 2011 · [S1]</span>
+            </div>
+            <div class="stat-card" data-country-content="nigeria">
+              <strong>&gt;15M</strong>
+              <span class="stat-label">Girls reported protected by rollout</span>
+              <span class="stat-meta">Reported campaign milestone · Nigeria · Oct 2025 · [S6]</span>
+            </div>
+            <div class="stat-card" data-country-content="rwanda">
+              <strong>866</strong>
+              <span class="stat-label">Estimated new cervical cancer cases</span>
+              <span class="stat-meta">National estimate · Rwanda · 2022 · [S3]</span>
+            </div>
+            <div class="stat-card" data-country-content="nigeria">
+              <strong>13,676</strong>
+              <span class="stat-label">Estimated new cervical cancer cases</span>
+              <span class="stat-meta">National estimate · Nigeria · 2022 · [S4]</span>
+            </div>
+          </div>
+
+          <div class="card comparison-table-card" data-country-content="compare">
+            <div class="comparison-table-head">
+              <p class="section-kicker">Country Comparison</p>
+              <h3>Why adaptation matters</h3>
+              <p>Equivalent burden indicators are compared directly. Coverage, targets, and cumulative rollout totals remain clearly separated.</p>
+            </div>
+            <div class="comparison-table-wrap" tabindex="0" aria-label="Scrollable Rwanda and Nigeria comparison table">
+              <table class="comparison-table">
+                <caption>Comparison of HPV vaccination in Rwanda and Nigeria</caption>
+                <thead><tr><th scope="col">Dimension</th><th scope="col">Rwanda</th><th scope="col">Nigeria</th><th scope="col">What this means for Nigeria</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Program stage</th><td>National HPV program introduced in 2011.<span class="table-meta">Observed implementation · 2011 · [S1]</span></td><td>HPV vaccine introduced into routine immunization in October 2023.<span class="table-meta">Official introduction · 2023 · [S5]</span></td><td>Nigeria is scaling a newer program and must convert campaign momentum into durable routine delivery.</td></tr>
+                  <tr><th scope="row">Vaccination milestone</th><td><strong>93.23%</strong> full three-dose coverage among Grade 6 girls.<span class="table-meta">Defined coverage measure · 2011 · [S1]</span></td><td><strong>&gt;15 million</strong> girls reported protected by October 2025.<span class="table-meta">Reported cumulative milestone · 2025 · [S6]</span></td><td>These values are not equivalent: one is a percentage for a defined cohort and dose schedule; the other is a reported cumulative count.</td></tr>
+                  <tr><th scope="row">2022 cancer burden</th><td>866 estimated new cases; 609 estimated deaths.<span class="table-meta">National estimate · 2022 · [S3]</span></td><td>13,676 estimated new cases; 7,093 estimated deaths.<span class="table-meta">National estimate · 2022 · [S4]</span></td><td>Burden totals reflect population scale and many historical factors; they do not measure the immediate effect of the recent rollout.</td></tr>
+                  <tr><th scope="row">Delivery model</th><td>School-based delivery with sensitization, community identification, and follow-up.<span class="table-meta">Observed implementation · 2011 · [S1]</span></td><td>Existing rollout plus a proposed hybrid of schools, routine clinics, mobile/community outreach, and follow-up.<span class="table-meta">Current rollout [S5][S6] · project proposal</span></td><td>Transfer the implementation principles, not a copy-and-paste platform.</td></tr>
+                  <tr><th scope="row">Governance</th><td>Strong national health–education coordination supported nationwide delivery.<span class="table-meta">Observed implementation · 2011 · [S1]</span></td><td>Implementation must be sustained across federal, state, and local levels.<span class="table-meta">Project analysis · 2026</span></td><td>Political commitment must be matched by local financing, accountability, and operational capacity.</td></tr>
+                  <tr><th scope="row">Equity focus</th><td>Identification and follow-up of girls absent from school or not enrolled.<span class="table-meta">Observed implementation · 2011 · [S1]</span></td><td>Reach girls in and out of school while adapting communication and delivery locally.<span class="table-meta">Project recommendation · informed by [S5][S6][S7]</span></td><td>Equity requires active tracking and multiple access routes, not vaccine availability alone.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="comparison-caution"><strong>How to read the figures:</strong> National cancer estimates are not assigned to states or districts, and campaign totals are not presented as coverage percentages.</div>
+          </div>
+
+          <div class="thesis">Rwanda’s success was not simply a vaccine story. It was an implementation story. Nigeria can sustain and expand its progress by pairing national commitment with locally trusted delivery, communication, and follow-up systems.</div>
+
+          <div class="card">
+            <h3>WHO 2030 Cervical Cancer Elimination Targets</h3>
+            <div class="who-grid">
+              <div class="who-target"><strong>90%</strong><span>Girls fully vaccinated against HPV by age 15 · Target year 2030 · [S7]</span></div>
+              <div class="who-target"><strong>70%</strong><span>Women screened with a high-performance test by ages 35 and 45 · Target year 2030 · [S7]</span></div>
+              <div class="who-target"><strong>90%</strong><span>Women with cervical disease receiving appropriate treatment · Target year 2030 · [S7]</span></div>
+            </div>
+            <p style="margin-top:9px;">This project focuses mainly on vaccination. Elimination also requires screening and treatment.</p>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="panel-political" role="tabpanel" aria-labelledby="tab-political" hidden>
+          <p class="section-kicker">Government and Coordination</p>
+          <h2 class="panel-title">Political Will</h2>
+          <div class="card summary-card rwanda" data-country-content="rwanda">
+            <h3>Rwanda</h3>
+            <ul class="bullet-list">
+              <li>National prioritization of cervical cancer prevention.</li>
+              <li>Coordination between health and education systems.</li>
+              <li>Government support for nationwide implementation.</li>
+              <li>Nationwide sensitization before vaccine delivery.</li>
+            </ul>
+            <span class="source-chip">Implementation evidence · 2011 · [S1]</span>
+          </div>
+          <div class="card summary-card nigeria" data-country-content="nigeria">
+            <h3>Nigeria</h3>
+            <ul class="bullet-list">
+              <li>National HPV vaccine introduction into routine immunization in October 2023.</li>
+              <li>Implementation across a large federal system with state and local responsibilities.</li>
+              <li>Need for sustained federal, state, and local financing.</li>
+              <li>Need to convert campaign momentum into dependable routine delivery.</li>
+            </ul>
+            <span class="source-chip">Introduction · 2023 · [S5] · Scale milestone · 2025 · [S6]</span>
+          </div>
+          <div class="takeaway">Political support must continue after the launch ceremony.</div>
+        </section>
+
+        <section class="tab-panel" id="panel-delivery" role="tabpanel" aria-labelledby="tab-delivery" hidden>
+          <p class="section-kicker">How Delivery Works</p>
+          <h2 class="panel-title">Delivery & Infrastructure</h2>
+          <p class="panel-intro">Use the map controls to choose what appears. Clinics, schools, and local coverage are included only when a source identifies them.</p>
+
+          <div class="card" data-country-content="rwanda">
+            <span class="country-tag" style="color:#084f7a;background:var(--soft-blue);">Rwanda · What the evidence shows</span>
+            <h3 style="margin-top:7px;">What is already in place</h3>
+            <p>Rwanda's HPV programme is part of the national immunization system. The cards below show the 2011 rollout, its later integration into routine services, and the 2024–2027 national plan.</p>
+            <div class="rollout-status-grid" id="rwandaRolloutSnapshot" aria-label="Rwanda delivery milestones"></div>
+          </div>
+
+          <div class="card" data-country-content="rwanda">
+            <h3>How Rwanda’s delivery system is shown here</h3>
+            <p>These entries describe systems documented at the national level. They do not imply that every school or health centre currently provides HPV vaccination.</p>
+            <div class="data-status-list" id="rwandaDataStatus" aria-label="Rwanda infrastructure and data availability"></div>
+          </div>
+
+          <div class="card" data-country-content="nigeria">
+            <span class="country-tag" style="color:#07664c;background:var(--soft-green);">Nigeria · What the evidence shows</span>
+            <h3 style="margin-top:7px;">What is already in place</h3>
+            <p>Nigeria is not starting from zero. These national milestones show what the proposed delivery model would build on.</p>
+            <div class="rollout-status-grid" id="nigeriaRolloutSnapshot" aria-label="Nigeria rollout milestones"></div>
+          </div>
+
+          <div class="card" data-country-content="nigeria">
+            <h3>How Nigeria’s rollout is shown here</h3>
+            <p>This section uses national rollout evidence and country-level geography. Each figure keeps its original definition.</p>
+            <div class="data-status-list" id="nigeriaDataStatus" aria-label="Nigeria data availability"></div>
+          </div>
+
+          <div class="layer-panel-head">
+            <div><h3>Map layers</h3><p>Choose which information to display on the map.</p></div>
+          </div>
+          <div class="layer-list" id="layerControls">
+            <label class="layer-row"><input type="checkbox" data-layer="boundaries" checked /><span><strong>Country boundaries</strong><span>National outlines for Rwanda and Nigeria, shown for geographic orientation · Natural Earth, 1:110m · [NATURAL_EARTH]</span></span></label>
+            <label class="layer-row"><input type="checkbox" data-layer="program" checked /><span><strong>National programme context</strong><span>One national programme marker per country. These markers identify programme context, not individual clinics, schools, or vaccination sites.</span></span></label>
+            <label class="layer-row"><input type="checkbox" data-layer="policy" /><span><strong>Project recommendations</strong><span>Recommendations from this project, kept separate from documented programme evidence.</span></span></label>
+            <label class="layer-row" id="localResourceControl" hidden><input type="checkbox" data-layer="resources" id="localResourceToggle" /><span><strong>Verified local services</strong><span id="localResourceStatusText">Verified service locations available.</span></span></label>
+          </div>
+          <div class="map-data-note"><strong>Map sources:</strong> National outlines are from Natural Earth. The online basemap uses OpenStreetMap and CARTO. State, district, facility, school, and local coverage data are shown only when a verified dataset is available.</div>
+
+          <div class="delivery-chain-shell" data-country-content="all">
+            <div class="delivery-chain-head"><div><p class="section-kicker">How Delivery Works</p><h3>From national decision to follow-up</h3><p>The steps change with each country. Labels show which parts are documented and which are recommendations.</p></div></div>
+            <div id="deliveryChain" aria-live="polite"></div>
+            <div class="delivery-chain-note">The arrows show the order of the steps. They do not show vaccine transport or travel routes.</div>
+          </div>
+
+          <div class="card" data-country-content="rwanda">
+            <h3>How Rwanda's delivery system fits together</h3>
+            <ul class="bullet-list">
+              <li><strong>National coordination:</strong> the Ministry of Health/Rwanda Biomedical Centre coordinates routine immunization and the vaccine supply chain. [S11]</li>
+              <li><strong>Primary delivery platform:</strong> the 2011 introduction used schools to reach Grade 6 girls, with community involvement to identify girls who were absent or not enrolled. [S1]</li>
+              <li><strong>Routine integration:</strong> Rwanda's immunization plan recorded HPV vaccine in routine immunization and an age-based target of 12-year-old girls after the initial grade-based rollout. [S8]</li>
+              <li><strong>Follow-up infrastructure:</strong> health centres, outreach sessions, community health workers, local-language communication, and monitoring systems form part of the wider immunization system. These are system components, not mapped HPV sites. [S8][S11]</li>
+              <li><strong>Current national direction:</strong> the 2024–2027 elimination plan aims to maintain HPV vaccination above 90% among 12-year-old girls and sustain the programme beyond individual campaigns. [S9]</li>
+            </ul>
+            <span class="source-chip">Documented national delivery system · 2011–2027 · [S1] [S8] [S9] [S11]</span>
+          </div>
+
+          <div class="card" data-country-content="nigeria">
+            <h3>A practical next step for Nigeria</h3>
+            <ul class="bullet-list">
+              <li>Schools plus routine clinics.</li>
+              <li>Mobile or community outreach.</li>
+              <li>CHW or community-mobilizer follow-up.</li>
+              <li>Local-language communication.</li>
+              <li>Explicit strategies for out-of-school girls.</li>
+            </ul>
+            <span class="source-chip">Project proposal · 2026 · informed by [S5] [S6] [S7]</span>
+          </div>
+
+          <h3 class="panel-title" style="margin-top:14px;">Country View</h3>
+          <p class="panel-intro">These buttons move the map to each country. They do not represent a clinic, school, or vaccination site.</p>
+          <div class="location-list" id="locationList">
+            <button class="location-card active" type="button" data-location-id="kigali">
+              <span class="location-icon" style="background:#0072b2;">RW</span>
+              <span class="location-copy"><strong>Rwanda National HPV Programme</strong><span>National programme view · not a delivery site</span></span><span class="location-arrow">›</span>
+            </button>
+            <button class="location-card" type="button" data-location-id="abuja">
+              <span class="location-icon" style="background:#009e73;">NG</span>
+              <span class="location-copy"><strong>Nigeria National HPV Programme</strong><span>National rollout view · not a delivery site</span></span><span class="location-arrow">›</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="panel-burden" role="tabpanel" aria-labelledby="tab-burden" hidden>
+          <p class="section-kicker">Burden and Access</p>
+          <h2 class="panel-title">Disease Burden & Equity</h2>
+          <p class="panel-intro">These are national IARC estimates. They are not assigned to districts, provinces, or states.</p>
+
+          <div class="chart-card" data-country-content="compare" aria-label="Bar chart comparing national cervical cancer cases and deaths in 2022">
+            <h3 class="chart-title">Estimated Cervical Cancer Burden</h3>
+            <p class="chart-subtitle">National estimated counts · 2022 · Rwanda [S3] · Nigeria [S4] · One common axis, maximum 13,676</p>
+            <div class="bar-group">
+              <div class="bar-line"><span>Rwanda cases</span><div class="bar-track"><div class="bar-fill rwanda" style="width:6.33%;"></div></div><span class="bar-value">866</span></div>
+              <div class="bar-line"><span>Rwanda deaths</span><div class="bar-track"><div class="bar-fill rwanda" style="width:4.45%;"></div></div><span class="bar-value">609</span></div>
+              <div class="bar-line"><span>Nigeria cases</span><div class="bar-track"><div class="bar-fill nigeria" style="width:100%;"></div></div><span class="bar-value">13,676</span></div>
+              <div class="bar-line"><span>Nigeria deaths</span><div class="bar-track"><div class="bar-fill nigeria" style="width:51.87%;"></div></div><span class="bar-value">7,093</span></div>
+            </div>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat-card" data-country-content="rwanda"><strong>609</strong><span class="stat-label">Estimated cervical cancer deaths, Rwanda</span><span class="stat-meta">National estimate · 2022 · [S3]</span></div>
+            <div class="stat-card" data-country-content="nigeria"><strong>7,093</strong><span class="stat-label">Estimated cervical cancer deaths, Nigeria</span><span class="stat-meta">National estimate · 2022 · [S4]</span></div>
+          </div>
+
+          <div class="card">
+            <h3>Equity lens</h3>
+            <p>Local cancer estimates were not available for this project. Population density, access to facilities and schools, rural or urban setting, rollout stage, and interview findings can help explain delivery conditions, but they should not be treated as cancer-incidence data.</p>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="panel-rwanda-story" role="tabpanel" aria-labelledby="tab-rwanda-story" hidden>
+          <p class="section-kicker">Rwanda’s Implementation Story</p>
+          <h2 class="panel-title">Follow Rwanda’s Path</h2>
+          <button class="btn primary" id="startStory" type="button">Start the Path</button>
+
+          <div class="story-path-card">
+            <div class="story-path-head">
+              <div>
+                <h3>Rwanda’s implementation pathway</h3>
+                <p>Select a stage to see how the programme developed.</p>
+              </div>
+              <span class="story-path-key">8 steps</span>
+            </div>
+            <div class="story-path-nav" id="storyPathNav" aria-label="Rwanda HPV vaccination implementation pathway"></div>
+            <div class="story-evidence-note">
+              The map follows documented examples from UNICEF and official programme sources: community sensitization in Gakenke, vaccination at St. Vincent Pallotti School in Kigali, and the wider screening-and-treatment continuum at Butaro Hospital. The dashed line is an evidence trail for the story, not a vaccine transport route or a claim that these were the only implementation sites.
+            </div>
+          </div>
+
+          <div class="story-shell" id="storyShell" style="margin-top:10px;" hidden>
+            <div class="progress-line" aria-hidden="true"><span id="storyProgress"></span></div>
+            <div class="step-meta"><span id="storyStepLabel">Step 1 of 8</span><span id="storySource">2011 · [S1]</span></div>
+            <h3 class="story-title" id="storyTitle"></h3>
+            <p class="story-copy" id="storyCopy"></p>
+            <div class="story-map-cue" id="storyMapCue" aria-live="polite"></div>
+            <div class="button-row">
+              <button class="btn" id="storyBack" type="button">Back</button>
+              <button class="btn primary" id="storyNext" type="button">Next</button>
+              <button class="btn warning" id="storyRestart" type="button">Restart</button>
+              <button class="btn" id="storyExit" type="button">Exit</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="panel-nigeria-timeline" role="tabpanel" aria-labelledby="tab-nigeria-timeline" hidden>
+          <p class="section-kicker">Rollout Over Time</p>
+          <h2 class="panel-title">Nigeria Rollout Timeline</h2>
+          <div class="timeline-shell">
+            <div class="timeline-list" id="timelineList"></div>
+            <div class="timeline-detail" id="timelineDetail" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="panel-chw" role="tabpanel" aria-labelledby="tab-chw" hidden>
+          <p class="section-kicker">Practice Scenario</p>
+          <h2 class="panel-title">Follow the Outreach Path</h2>
+          <div class="simulation-shell">
+            <div class="step-meta"><span id="chwStepLabel">Stop 1 of 4</span><span class="type-chip illustrative">Practice</span></div>
+            <h3 class="story-title" id="chwTitle"></h3>
+            <p class="story-copy" id="chwScenario"></p>
+            <div class="choice-list" id="chwChoices"></div>
+            <div id="chwFeedback" aria-live="polite"></div>
+            <div class="button-row">
+              <button class="btn primary" id="chwNext" type="button" disabled>Next Stop</button>
+              <button class="btn" id="chwReset" type="button">Start Over</button>
+            </div>
+            <div class="meters" id="chwMeters"></div>
+            <div class="disclaimer">This score is only for the practice scenario. It does not predict vaccine coverage or health outcomes.</div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="panel-policy" role="tabpanel" aria-labelledby="tab-policy" hidden>
+          <p class="section-kicker">Build a Policy Package</p>
+          <h2 class="panel-title">Nigeria Policy Plan</h2>
+          <p class="panel-intro">Choose the parts of a stronger implementation plan. The score shows how complete the selected package is, not predicted vaccine coverage.</p>
+          <div class="readiness-card"><strong id="policyScore">0 / 100</strong><span id="policyLabel">Limited readiness</span></div>
+          <div class="policy-grid" id="policyGrid"></div>
+          <div class="meters" id="policyMeters"></div>
+          <div class="barrier-note" id="policyNote">Select an option to see which delivery problem it addresses.</div>
+          <div class="button-row">
+            <button class="btn primary" id="policySelectAll" type="button">Select Strongest Package</button>
+            <button class="btn" id="policyReset" type="button">Clear Selections</button>
+          </div>
+          <div class="disclaimer">Selecting the full package adds up to 100 points. This is a planning score, not a forecast of vaccination coverage, cancer incidence, or health outcomes.</div>
+        </section>
+
+        <section class="tab-panel" id="panel-interviews" role="tabpanel" aria-labelledby="tab-interviews" hidden>
+          <p class="section-kicker">Project Interviews</p>
+          <h2 class="panel-title">What We Learned From the Interviews</h2>
+          <p class="panel-intro">The interviews helped us understand why a strong plan can work in one setting but stall in another.</p>
+
+          <div class="stakeholder-grid">
+            <article class="stakeholder-card rwanda" data-country-content="rwanda">
+              <div class="stakeholder-top"><div><p class="section-kicker">Interview with Stef Bertozzi</p><h3>Scale, execution, and the limits of direct policy transfer</h3></div><span class="evidence-badge">Interview with Professor Stef Bertozzi · June 2026</span></div>
+              <div class="interview-takeaway">Bertozzi’s central insight was that Rwanda’s HPV programme should be studied as a specific implementation success, not copied as a ready-made model. Nigeria would need to translate the same principles into systems capable of working across a far larger, more decentralized, and more varied setting.</div>
+              <div class="interview-player" id="interviewPlayer-stef" aria-live="polite"></div>
+              <div class="interview-limitation">Summary based on our interview notes. The CyberRwanda example offers a broader lesson about implementation; it is not evidence about Nigeria’s HPV vaccination programme. · [INT1]</div>
+            </article>
+
+            <article class="stakeholder-card nigeria" data-country-content="nigeria">
+              <div class="stakeholder-top"><div><p class="section-kicker">Interview with Olu Adebayo</p><h3>Access, stigma, and integrated women’s-health outreach</h3></div><span class="evidence-badge">Interview with Olu Adebayo · June 2026</span></div>
+              <div class="interview-takeaway">Olu’s central insight was that awareness has improved through advocacy, but awareness alone does not guarantee access. Affordability, trusted communication, referral pathways, and services that reach people outside conventional clinical settings remain essential.</div>
+              <div class="interview-player" id="interviewPlayer-olu" aria-live="polite"></div>
+              <div class="interview-limitation">Summary based on our interview notes. Olu spoke from past women’s-health experience in Nigeria, not from a current national policy review, so her observations should not be applied to every community. · [INT2]</div>
+            </article>
+          </div>
+          <p class="interview-map-note">Map note: The interviews are not pinned to a location because neither one identifies a specific programme site. They are included as experience-based insights alongside the published evidence.</p>
+        </section>
+
+        <section class="tab-panel" id="panel-myths" role="tabpanel" aria-labelledby="tab-myths" hidden>
+          <p class="section-kicker">Communication & Trust</p>
+          <h2 class="panel-title">Myths & Trust</h2>
+          <p class="panel-intro">The goal is to answer concerns respectfully. Open each topic for a suggested response.</p>
+          <div class="trust-intro"><strong>Trust affects whether people use a service.</strong> The points below come from published sources and interviews. They are not survey scores.</div>
+          <div class="trust-signal-groups" id="trustSignals" aria-live="polite"></div>
+
+          <details class="myth-card"><summary>Vaccine safety concerns</summary><div class="myth-body"><p><strong>Respectful response:</strong> Acknowledge the concern, explain the vaccine's purpose in preventing HPV infections that can lead to cervical cancer, and offer verified information from local health authorities.</p><p><strong>Trusted messengers:</strong> Health workers, teachers, community leaders.</p><p><strong>Source:</strong> Cervical cancer prevention framework · [S7]</p><div class="respect-note">Do not shame parents or communities for asking questions.</div></div></details>
+          <details class="myth-card"><summary>Fertility rumors</summary><div class="myth-body"><p><strong>Respectful response:</strong> Name the rumor without repeating it as fact. Explain the prevention purpose of HPV vaccination and offer trusted safety information in a calm, nonjudgmental way.</p><p><strong>Trusted messengers:</strong> Nurses, clinicians, teachers, religious or traditional leaders.</p><p><strong>Source:</strong> Communication approach informed by [S7]</p><div class="respect-note">Acknowledge fear first. Correct misinformation without humiliating the person who heard it.</div></div></details>
+          <details class="myth-card"><summary>Why vaccinate adolescents?</summary><div class="myth-body"><p><strong>Respectful response:</strong> Explain that vaccination is most useful when provided before later exposure to HPV and that the public-health goal is future cancer prevention.</p><p><strong>Trusted messengers:</strong> Health workers, teachers, parent groups.</p><p><strong>Source:</strong> WHO elimination vaccination target · 2030 · [S7]</p><div class="respect-note">Keep the conversation focused on protection and prevention.</div></div></details>
+          <details class="myth-card"><summary>Distrust of campaigns</summary><div class="myth-body"><p><strong>Respectful response:</strong> Explain who is organizing the program, how follow-up will work, where questions can be answered, and how routine services continue after the campaign.</p><p><strong>Trusted messengers:</strong> Local health workers, teachers, community mobilizers, traditional and religious leaders.</p><p><strong>Source:</strong> Rwanda communication approach · 2011 · [S1]</p><div class="respect-note">Transparency and continuity matter as much as persuasive messaging.</div></div></details>
+          <details class="myth-card"><summary>Low awareness of cervical cancer prevention</summary><div class="myth-body"><p><strong>Respectful response:</strong> Connect vaccination to cervical cancer prevention while clarifying that elimination also requires screening and treatment.</p><p><strong>Trusted messengers:</strong> Clinics, schools, women's groups, community leaders.</p><p><strong>Source:</strong> WHO elimination strategy · [S7]</p><div class="respect-note">Use plain language and invite questions.</div></div></details>
+        </section>
+
+        <section class="tab-panel" id="panel-data" role="tabpanel" aria-labelledby="tab-data" hidden>
+          <p class="section-kicker">How to Read the Data</p>
+          <h2 class="panel-title">Data Notes & Limitations</h2>
+          <div class="definition-list">
+            <div class="definition-row"><strong>Estimated cancer burden</strong><span>National estimates from IARC GLOBOCAN 2022. Not distributed across local regions. [S3] [S4]</span></div>
+            <div class="definition-row"><strong>Vaccination coverage</strong><span>A proportion with a defined denominator, population, dose definition, and year. Rwanda's 93.23% refers to the full three-dose course among Grade 6 girls in 2011. [S1]</span></div>
+            <div class="definition-row"><strong>Campaign target</strong><span>A planned number intended to be reached. Nigeria's initial target was 7.7 million girls ages 9–14 in 2023. [S5]</span></div>
+            <div class="definition-row"><strong>Reported number vaccinated</strong><span>A reported count, not automatically a coverage percentage. Nigeria reported more than 15 million girls protected by October 2025. [S6]</span></div>
+            <div class="definition-row"><strong>Routine immunization indicator</strong><span>An ongoing service-delivery measure that may differ from campaign totals and one-time milestones.</span></div>
+            <div class="definition-row"><strong>Policy-plan score</strong><span>The Policy Plan score shows how many recommended pieces are selected. It does not forecast vaccination or disease outcomes.</span></div>
+            <div class="definition-row"><strong>Missing local data</strong><span>Missing information is marked as unavailable and is never treated as zero.</span></div>
+          </div>
+          <div class="card" style="margin-top:10px;">
+            <h3>Important limitations</h3>
+            <ul class="bullet-list">
+              <li>Rwanda has not already eliminated cervical cancer.</li>
+              <li>Nigeria is not portrayed as lacking political commitment.</li>
+              <li>No national case or death totals are assigned to provinces, districts, or states.</li>
+              <li>The map does not add local coverage, facilities, schools, travel routes, or interview locations unless a source supports them.</li>
+              <li>OpenStreetMap-derived basemap completeness varies.</li>
+            </ul>
+          </div>
+          <button class="btn primary" id="openNotesModal" type="button">Open Data Notes</button>
+        </section>
+
+        <section class="tab-panel" id="panel-sources" role="tabpanel" aria-labelledby="tab-sources" hidden>
+          <p class="section-kicker">References</p>
+          <h2 class="panel-title">Sources</h2>
+          <p class="panel-intro">Last reviewed: June 29, 2026</p>
+          <div class="source-list" id="sourceList"></div>
+        </section>
+      </div>
+
+      <footer class="sidebar-footer">The written sections and interactive tools work offline. The map background requires internet access.</footer>
+    </aside>
+
+    <section class="map-shell" aria-label="Interactive comparison map">
+      <button class="mobile-menu" id="mobileMenu" type="button" aria-controls="sidebar" aria-expanded="false">☰ Menu</button>
+      <div class="map-fallback" id="mapFallback">
+        <div class="fallback-panel">
+          <h2>The map could not load</h2>
+          <p>The written sections, sources, and interactive activities are still available. Reload the page when an internet connection is available.</p>
+          <div class="fallback-selection" id="fallbackSelection">Selected view: Explore Rwanda</div>
+        </div>
+      </div>
+      <div id="map" role="application" aria-label="Map of Rwanda and Nigeria"></div>
+
+      <div class="map-toolbar">
+        <div class="map-pill" id="mapStatus" aria-live="polite"><span class="status-dot" aria-hidden="true"></span><span id="mapStatusText">Loading map…</span></div>
+        <button class="map-tool-btn" id="resetMap" type="button">Reset map</button>
+        <button class="map-tool-btn" id="mapNotes" type="button">Data notes</button>
+      </div>
+
+      <section class="compare-overlay" id="compareOverlay" aria-label="Side-by-side country comparison" hidden>
+        <div class="compare-head">
+          <div><h2>Country Comparison</h2><p>Equivalent burden indicators are compared directly. Vaccination milestones are shown separately because definitions and years differ.</p></div>
+          <button class="btn" id="closeCompare" type="button">Close</button>
+        </div>
+        <div class="compare-grid">
+          <div class="compare-country"><h3>Rwanda</h3><p><strong>866 cases</strong> · National estimate · 2022 · [S3]</p><p><strong>609 deaths</strong> · National estimate · 2022 · [S3]</p><p><strong>93.23%</strong> full three-dose Grade 6 coverage · 2011 · [S1]</p></div>
+          <div class="compare-country"><h3>Nigeria</h3><p><strong>13,676 cases</strong> · National estimate · 2022 · [S4]</p><p><strong>7,093 deaths</strong> · National estimate · 2022 · [S4]</p><p><strong>&gt;15 million</strong> girls reported protected · Oct 2025 · [S6]</p></div>
+        </div>
+        <div class="compare-warning">The 2011 Rwanda percentage and 2025 Nigeria reported count are not equivalent indicators. One is coverage for a defined population and dose schedule; the other is a reported scale milestone.</div>
+      </section>
+
+      <aside class="legend-box" id="legendBox" aria-label="Map legend">
+        <h3>Legend & Sources</h3>
+        <div class="legend-row"><span class="legend-symbol boundary"></span><span>National outlines · Natural Earth, 1:110m</span></div>
+        <div class="legend-row"><span class="legend-symbol circle"></span><span>National programme context · not a service location</span></div>
+        <div class="legend-row"><span class="legend-symbol diamond"></span><span>Project recommendation</span></div>
+        <div class="legend-row" id="resourceLegendRow" hidden><span class="legend-symbol resource"></span><span>Verified local service · source and year shown in popup</span></div>
+      </aside>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="hpvModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="hpvModalTitle">
+      <div class="modal-head"><div><p class="section-kicker">HPV Explainer</p><h2 id="hpvModalTitle">Why vaccinate against HPV?</h2></div><button class="modal-close" id="closeHpvModal" type="button" aria-label="Close HPV explainer">×</button></div>
+      <p>Human papillomavirus is a group of common viruses. Persistent infection with certain high-risk HPV types can cause cervical cancer and several other cancers.</p>
+      <div class="modal-grid">
+        <div class="modal-info-card"><h3>What the vaccine does</h3><p>It prevents new infections with vaccine-targeted HPV types and is most effective when given before later exposure.</p></div>
+        <div class="modal-info-card"><h3>What it does not do</h3><p>It does not treat an existing HPV infection, an abnormal cervical lesion, or existing cancer.</p></div>
+        <div class="modal-info-card"><h3>Why adolescents?</h3><p>Vaccinating before likely exposure creates preventive protection. Dose schedules can differ by country, year, and national guidance.</p></div>
+        <div class="modal-info-card"><h3>Why vaccination is not enough</h3><p>Cervical cancer elimination also requires high-performance screening and appropriate treatment. [S7]</p></div>
+      </div>
+      <div class="takeaway">This project compares public-health delivery systems. Personal medical questions should follow current national guidance and advice from a qualified health professional.</div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="notesModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="notesTitle">
+      <div class="modal-head"><div><p class="section-kicker">Data Interpretation</p><h2 id="notesTitle">Data Notes & Limitations</h2></div><button class="modal-close" id="closeNotesModal" type="button" aria-label="Close data notes">×</button></div>
+      <ul>
+        <li>National cancer cases and deaths are IARC GLOBOCAN 2022 estimates and are never distributed across local regions.</li>
+        <li>Rwanda's 93.23% value is full three-dose coverage among Grade 6 girls in 2011. [S1]</li>
+        <li>Rwanda's approximately 98% value reflects the eligible target population used in the 2011–2018 study and is not presented as a current annual routine indicator. [S2]</li>
+        <li>Nigeria's 7.7 million figure is an initial 2023 campaign target. [S5]</li>
+        <li>Nigeria's more than 15 million figure is a reported cumulative rollout milestone by October 2025, not a national coverage percentage. [S6]</li>
+        <li>The activity scores are for planning practice and do not predict vaccination coverage, cancer incidence, or mortality.</li>
+        <li>Missing local data are shown as unavailable, never as zero.</li>
+      </ul>
+      <p><strong>Last reviewed: June 29, 2026</strong></p>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    const SOURCES = {
+      S1: {
+        title: "Achieving high coverage in Rwanda's national human papillomavirus vaccination programme",
+        organization: "Bulletin of the World Health Organization",
+        dataYear: "2011",
+        publicationYear: "2012",
+        type: "Peer-reviewed study",
+        url: "https://doi.org/10.2471/BLT.11.097253",
+        linkLabel: "Open peer-reviewed article",
+        limitations: "Coverage definition is the full three-dose course among Grade 6 girls in the 2011 rollout; not a current routine annual indicator."
+      },
+      S2: {
+        title: "Human papillomavirus vaccine coverage in Rwanda: A population-level analysis by birth cohort",
+        organization: "Vaccine",
+        dataYear: "2011–2018",
+        publicationYear: "2020",
+        type: "Peer-reviewed population-level study",
+        url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7221340/",
+        linkLabel: "Open peer-reviewed article",
+        limitations: "The approximately 98% estimate corresponds to the eligible target population used in that study and should not be treated as a current annual coverage rate."
+      },
+      S3: {
+        title: "Rwanda Fact Sheet, Global Cancer Observatory",
+        organization: "IARC GLOBOCAN",
+        dataYear: "2022",
+        publicationYear: "2024 release cycle",
+        type: "Modeled national cancer estimate",
+        url: "https://gco.iarc.who.int/media/globocan/factsheets/populations/646-rwanda-fact-sheet.pdf",
+        linkLabel: "Open official fact sheet",
+        limitations: "National estimates only; not valid for district allocation."
+      },
+      S4: {
+        title: "Nigeria Fact Sheet, Global Cancer Observatory",
+        organization: "IARC GLOBOCAN",
+        dataYear: "2022",
+        publicationYear: "2024 release cycle",
+        type: "Modeled national cancer estimate",
+        url: "https://gco.iarc.who.int/media/globocan/factsheets/populations/566-nigeria-fact-sheet.pdf",
+        linkLabel: "Open official fact sheet",
+        limitations: "National estimates only; not valid for state allocation."
+      },
+      S5: {
+        title: "Nigeria to vaccinate 7.7 million girls against leading cause of cervical cancer",
+        organization: "World Health Organization Regional Office for Africa",
+        dataYear: "October 2023",
+        publicationYear: "2023",
+        type: "Official rollout announcement",
+        url: "https://www.afro.who.int/countries/nigeria/news/nigeria-vaccinate-77-million-girls-against-leading-cause-cervical-cancer",
+        linkLabel: "Open official launch article",
+        limitations: "The 7.7 million figure is an initial target, not a reported coverage percentage."
+      },
+      S6: {
+        title: "Nigeria launches historic integrated vaccination campaign targeting 100 million children",
+        organization: "Gavi, the Vaccine Alliance",
+        dataYear: "October 2025",
+        publicationYear: "2025",
+        type: "Official milestone report",
+        url: "https://www.gavi.org/news/media-room/nigeria-launches-historic-integrated-vaccination-campaign-targeting-100-million",
+        linkLabel: "Open official milestone article",
+        limitations: "Reported cumulative rollout milestone; not equivalent to routine annual coverage."
+      },
+      S7: {
+        title: "Global strategy to accelerate the elimination of cervical cancer as a public health problem",
+        organization: "World Health Organization",
+        dataYear: "2030 targets",
+        publicationYear: "2020",
+        type: "Global strategy",
+        url: "https://www.who.int/publications/i/item/9789240014107",
+        linkLabel: "Open WHO strategy publication",
+        limitations: "Vaccination is one pillar; screening and treatment are also required."
+      },
+      S8: {
+        title: "Rwanda Comprehensive Multi-Year Plan for Immunization 2017–2021",
+        organization: "Rwanda Ministry of Health / Rwanda Biomedical Centre",
+        dataYear: "2011–2021 programme context",
+        publicationYear: "2017",
+        type: "Official national immunization plan",
+        url: "https://rbc.gov.rw/fileadmin/user_upload/report_2024/VPDP_cMYP_2017_2021_Updated.pdf",
+        linkLabel: "Open national immunization plan",
+        limitations: "Describes the national immunization system and historical programme design; it is not a current list of HPV vaccination sites."
+      },
+      S9: {
+        title: "Accelerated Plan for Elimination of Cervical Cancer in Rwanda 2024–2027",
+        organization: "Rwanda Ministry of Health",
+        dataYear: "2024–2027 targets",
+        publicationYear: "2025",
+        type: "Official national strategy",
+        url: "https://moh.prod.risa.rw/fileadmin/user_upload/Moh/Publications/Reports/Cervical_cancer_Elimination_Strategy.pdf",
+        linkLabel: "Open national strategy report",
+        limitations: "Forward-looking targets and costs are plans, not observed coverage or proof of elimination."
+      },
+      S10: {
+        title: "Rwanda steps up progress towards elimination of cervical cancer",
+        organization: "World Health Organization Regional Office for Africa",
+        dataYear: "Programme progress reported in 2025",
+        publicationYear: "2025",
+        type: "Official programme progress report",
+        url: "https://www.afro.who.int/photo-story/rwanda-steps-progress-towards-elimination-cervical-cancer",
+        linkLabel: "Open WHO programme article",
+        limitations: "Reports national progress and RBC data; it does not provide district-level coverage or service-site coordinates."
+      },
+      S11: {
+        title: "Maternal, Child and Community Health Division",
+        organization: "Rwanda Biomedical Centre",
+        dataYear: "Current organizational description",
+        publicationYear: "Current web page",
+        type: "Official health-system description",
+        url: "https://rbc.gov.rw/mat/",
+        linkLabel: "Open official programme page",
+        limitations: "Describes national coordination responsibilities and system units, not HPV-specific facility availability."
+      },
+      S12: {
+        title: "In Rwanda, beating cervical cancer starts with adolescent girls",
+        organization: "UNICEF",
+        dataYear: "2012 and 2018 field examples",
+        publicationYear: "2018",
+        type: "Official field report",
+        url: "https://www.unicef.org/stories/rwanda-beating-cervical-cancer-starts-adolescent-girls",
+        linkLabel: "Open UNICEF field report",
+        limitations: "Documents selected examples in Gakenke, St. Vincent Pallotti School in Kigali, and Butaro Hospital. These examples do not represent a complete national site registry."
+      },
+      S13: {
+        title: "Rotavirus Vaccine in Mother and Child Week in Rwanda",
+        organization: "World Health Organization Regional Office for Africa",
+        dataYear: "2012",
+        publicationYear: "2012",
+        type: "Official immunization programme report",
+        url: "https://www.afro.who.int/news/rotavirus-vaccine-mother-and-child-week-rwanda",
+        linkLabel: "Open WHO programme report",
+        limitations: "Confirms that HPV doses were delivered nationally during Mother and Child Health Week; it does not provide a facility-level HPV site list."
+      },
+      INT1: {
+        title: "Interview with Professor Stefano M. Bertozzi",
+        organization: "Course project interview",
+        dataYear: "June 2026",
+        publicationYear: "Interview conducted June 2026; related article published 2025",
+        type: "Interview notes",
+        url: "https://www.sciencedirect.com/science/article/pii/S1054139X25002903",
+        linkLabel: "Open related CyberRwanda article",
+        limitations: "The interview explains how programs move from policy to practice and what may or may not transfer across countries. The CyberRwanda example does not directly evaluate Nigeria’s HPV vaccination programme."
+      },
+      INT2: {
+        title: "Interview with Olumayowa Adebayo: women’s-health access and community outreach in Nigeria",
+        organization: "UC Berkeley PBHLTH 112 course project interview",
+        dataYear: "June 2026",
+        publicationYear: "Interview conducted June 2026; course listing published 2026",
+        type: "Interview notes",
+        url: "https://classes.berkeley.edu/content/2026-summer-pbhlth-112-101-dis-101",
+        linkLabel: "Open UC Berkeley course listing",
+        limitations: "The interview summarizes past experience with affordability, unequal access, stigma, community screening, referrals, and links with women’s-health and HIV services. It is not a current national policy review and should not be applied to every Nigerian community."
+      },
+      OSM: {
+        title: "OpenStreetMap basemap and general context",
+        organization: "OpenStreetMap contributors / CARTO",
+        dataYear: "Continuously updated",
+        publicationYear: "Current service",
+        type: "Community-contributed geospatial context",
+        url: "https://www.openstreetmap.org/copyright",
+        linkLabel: "Open map data attribution",
+        limitations: "Completeness and recency vary by location. Basemap context does not establish campaign participation."
+      },
+      NATURAL_EARTH: {
+        title: "Admin 0 – Countries, 1:110m",
+        organization: "Natural Earth",
+        dataYear: "Generalized national geometry",
+        publicationYear: "Natural Earth dataset family",
+        type: "Public-domain national boundary data",
+        url: "https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-countries/",
+        linkLabel: "Open boundary dataset page",
+        limitations: "Generalized national boundaries for small-scale mapping. Not suitable for district, state, cadastral, or disputed-boundary analysis."
+      }
+    };
+
+    const LOCATIONS = {
+      kigali: {
+        id: "kigali", country: "Rwanda", name: "Rwanda National HPV Programme", type: "Country-level programme context",
+        description: "A country-level reference anchored in Kigali because national health institutions are based there. It is not an HPV vaccination site, school, clinic, storage location, or district coverage point.",
+        coordinates: [-1.9441, 30.0619], color: "#0072b2", abbreviation: "RW", zoom: 8,
+        level: "Country-level programme reference", source: "S1/S9/S11", year: "2011–2027",
+        extra: "Local HPV coverage, participating schools, current service sites, facility counts, and cold-chain routes are not assigned to this point."
+      },
+      abuja: {
+        id: "abuja", country: "Nigeria", name: "Nigeria National HPV Programme", type: "Country-level programme context",
+        description: "A country-level reference anchored in Abuja because federal immunization institutions coordinate national introduction. It is not a vaccination site, clinic, school, or state coverage point.",
+        coordinates: [9.0765, 7.3986], color: "#009e73", abbreviation: "NG", zoom: 6,
+        level: "Country-level programme reference", source: "S5/S6", year: "2023–2025",
+        extra: "State rollout phase, facility availability, participating schools, and local coverage are not assigned to this point."
+      }
+    };
+
+    const COUNTRY_BOUNDARIES = {"type":"FeatureCollection","features":[{"id":"56","type":"Feature","properties":{"country":"Nigeria","iso3":"NGA","source":"Natural Earth 1:110m Admin 0","scale":"low-resolution"},"geometry":{"type":"Polygon","coordinates":[[[2.6917016943562544,6.258817246928629],[2.7490625342002204,7.870734361192888],[2.723792758809509,8.50684540448971],[2.912308383810256,9.137607937044322],[3.2203515967021015,9.444152533399702],[3.7054382666259187,10.063210354040208],[3.600070021182802,10.332186184119408],[3.7971122575117136,10.734745591673105],[3.572216424177469,11.32793935795152],[3.611180454125559,11.660167141155968],[3.6806335791258107,12.552903347214226],[3.9672827490488487,12.956108710171575],[4.107945997747322,13.531215725147831],[4.368343540066007,13.747481594289411],[5.443058302440136,13.865923977102227],[6.445426059605637,13.492768459522678],[6.820441928747754,13.115091254117518],[7.330746697630019,13.0980380314612],[7.804671258178786,13.343526923063747],[9.014933302454438,12.826659247280418],[9.524928012742947,12.851102199754479],[10.114814487354693,13.27725189864941],[10.701031935273706,13.246917832894084],[10.989593133191534,13.387322699431195],[11.527803175511394,13.328980007373588],[12.302071160540523,13.037189032437524],[13.083987257548813,13.596147162322495],[13.318701613018561,13.556356309457826],[13.995352817448293,12.461565253138303],[14.181336297266794,12.483656927943116],[14.577177768622533,12.085360826053503],[14.468192172918975,11.904751695193411],[14.415378859116684,11.572368882692075],[13.572949659894562,10.798565985553566],[13.308676385153918,10.160362046748928],[13.167599724997103,9.640626328973411],[12.955467970438974,9.417771714714704],[12.753671502339216,8.717762762888995],[12.218872104550599,8.305824082874324],[12.063946160539558,7.799808457872302],[11.839308709366803,7.397042344589437],[11.74577436691851,6.981382961449754],[11.058787876030351,6.6444267846905944],[10.497375115611419,7.0553577742755635],[10.118276808318257,7.03876963950988],[9.522705926154401,6.453482367372117],[9.233162876023044,6.444490668153335],[8.757532993208628,5.479665839047911],[8.500287713259695,4.7719829370268485],[7.462108188515941,4.412108262546241],[7.0825964697644395,4.4646890324032285],[6.6980721370806,4.240594183769517],[5.898172641634687,4.262453314628985],[5.3628048030908815,4.887970689305959],[5.033574252959369,5.611802476418234],[4.325607130560684,6.2706511499234665],[3.574180128604553,6.258300482605719],[2.6917016943562544,6.258817246928629]]]}},{"id":"169","type":"Feature","properties":{"country":"Rwanda","iso3":"RWA","source":"Natural Earth 1:110m Admin 0","scale":"low-resolution"},"geometry":{"type":"Polygon","coordinates":[[[30.419104852019245,-1.1346591121504161],[30.816134881317712,-1.6989140763453887],[30.75830895358311,-2.2872502579883687],[30.469670000000008,-2.4138299999999617],[30.469673645761223,-2.41385475710134],[29.93835900240794,-2.348486830254238],[29.632176141078588,-2.917857761246097],[29.024926385216787,-2.8392579077301576],[29.117478875451553,-2.2922111954883846],[29.254834832483343,-2.2151099585089113],[29.291886834436614,-1.6200558406679872],[29.579466180140884,-1.3413131648856265],[29.821518588996014,-1.4433224422297855],[30.419104852019245,-1.1346591121504161]]]}}]};
+
+    const DELIVERY_CHAINS = {
+      rwanda: {
+        badge: "RW",
+        title: "Rwanda · Documented national delivery system",
+        color: "#0072b2",
+        steps: [
+          { title: "National governance", detail: "The Ministry of Health and Rwanda Biomedical Centre coordinate the immunization programme, including routine immunization and vaccine supply-chain functions.", evidence: "Documented", kind: "observed", source: "Current system · [S11]" },
+          { title: "Cohort microplanning", detail: "The original rollout linked health and education systems to identify the eligible cohort; later plans retained national microplanning and supervision as programme costs.", evidence: "Documented", kind: "observed", source: "2011–2027 · [S1][S9]" },
+          { title: "Vaccine supply and storage", detail: "HPV vaccine is part of the national immunization portfolio. The wider EPI system manages procurement, central storage, distribution, and vaccine devices.", evidence: "System infrastructure", kind: "observed", source: "2017–2021 plan · [S8][S11]" },
+          { title: "Sensitization and social mobilization", detail: "The rollout used advance sensitization; the wider immunization programme documents community health workers, radio, churches, community meetings, and local-language materials as communication channels.", evidence: "Documented", kind: "observed", source: "2011–2021 · [S1][S8]" },
+          { title: "Adolescent delivery", detail: "The 2011 programme used school-based delivery for Grade 6 girls. Rwanda later integrated HPV into routine immunization with an age-based target of 12-year-old girls.", evidence: "Documented", kind: "observed", source: "2011 onward · [S1][S8]" },
+          { title: "Missed-girl follow-up", detail: "Community involvement identified girls absent from or not enrolled in school, with health-facility or community follow-up rather than relying on one school day.", evidence: "Documented", kind: "observed", source: "2011 · [S1]" },
+          { title: "Monitoring and sustainability", detail: "The 2024–2027 plan aims to maintain vaccination above 90%, strengthen monitoring, and institutionalize cervical-cancer prevention within routine health systems.", evidence: "Current plan", kind: "reported", source: "2024–2027 · [S9][S10]" }
+        ]
+      },
+      nigeria: {
+        badge: "NG",
+        title: "Nigeria · Existing rollout plus sustainability pathway",
+        color: "#009e73",
+        steps: [
+          { title: "Federal introduction", detail: "HPV vaccination entered routine immunization in October 2023.", evidence: "Reported", kind: "reported", source: "2023 · [S5]" },
+          { title: "State and local planning", detail: "Financing, staffing, and accountability must translate national policy into delivery.", evidence: "Recommended", kind: "recommended", source: "project proposal" },
+          { title: "Schools + routine clinics", detail: "Build on existing rollout while preserving year-round access.", evidence: "Current + recommended", kind: "recommended", source: "[S5][S6]" },
+          { title: "Mobile/community outreach", detail: "Create additional access routes for girls not reached through school.", evidence: "Recommended", kind: "recommended", source: "project proposal" },
+          { title: "Trusted communication", detail: "Use local languages and multiple locally trusted messengers.", evidence: "Recommended", kind: "recommended", source: "[S7] + interviews" },
+          { title: "Missed-girl tracking", detail: "Use consent-based follow-up to reconnect girls with services.", evidence: "Recommended", kind: "recommended", source: "project proposal" },
+          { title: "Routine monitoring", detail: "Separate campaign totals from annual coverage and monitor equity over time.", evidence: "Recommended", kind: "recommended", source: "[S5][S6]" }
+        ]
+      }
+    };
+
+    const TRUST_SIGNALS = {
+      rwanda: {
+        badge: "RW",
+        title: "Rwanda trust-building evidence",
+        color: "#0072b2",
+        signals: [
+          { label: "Sensitization before delivery", status: "Documented", kind: "documented", detail: "Nationwide sensitization preceded rollout.", source: "2011 · [S1]" },
+          { label: "Health–education coordination", status: "Documented", kind: "documented", detail: "Schools and health systems were coordinated nationally.", source: "2011 · [S1]" },
+          { label: "Community identification", status: "Documented", kind: "documented", detail: "Community involvement helped locate girls missed by school delivery.", source: "2011 · [S1]" },
+          { label: "Follow-up continuity", status: "Documented", kind: "documented", detail: "Health-facility or community follow-up supported missed girls; current planning emphasizes sustained monitoring and routine-system integration.", source: "2011–2027 · [S1][S9]" }
+        ]
+      },
+      nigeria: {
+        badge: "NG",
+        title: "Nigeria trust and continuity priorities",
+        color: "#009e73",
+        signals: [
+          { label: "National commitment", status: "Documented", kind: "documented", detail: "Introduction and rapid scale-up demonstrate existing commitment.", source: "2023–2025 · [S5][S6]" },
+          { label: "Local-language communication", status: "Recommended", kind: "recommended", detail: "Messages should be adapted rather than delivered as one national script.", source: "project proposal" },
+          { label: "Multiple trusted messengers", status: "Recommended", kind: "recommended", detail: "Health workers, teachers, community mobilizers, and local leaders can reinforce one another.", source: "[S7] + interview context" },
+          { label: "Routine feedback and follow-up", status: "Recommended", kind: "recommended", detail: "Questions and missed appointments need pathways after campaign days.", source: "project proposal" }
+        ]
+      }
+    };
+    const LOCAL_RESOURCE_DATA = {
+      Rwanda: [],
+      Nigeria: []
+    };
+
+    const RWANDA_STORY_ANCHORS = {
+      national: {
+        id: "national",
+        order: 1,
+        name: "Kigali · national programme coordination",
+        short: "National",
+        coordinates: [-1.9441, 30.0619],
+        role: "Country-level coordination context",
+        note: "Rwanda’s Ministry of Health coordinated the national rollout. This city-level marker is contextual and is not presented as an exact vaccination site.",
+        source: "S1/S11",
+        year: "2011 onward",
+        markerType: "context"
+      },
+      gakenke: {
+        id: "gakenke",
+        order: 2,
+        name: "Gakenke District",
+        short: "Gakenke",
+        coordinates: [-1.7000, 29.7833],
+        role: "Documented community sensitization example",
+        note: "UNICEF reported that when HPV vaccination was introduced to school-age girls in Gakenke, community leaders spoke with parents in town halls and church gatherings, while students learned about the vaccine at school.",
+        source: "S12",
+        year: "Programme example reported 2018",
+        markerType: "site"
+      },
+      pallotti: {
+        id: "pallotti",
+        order: 3,
+        name: "St. Vincent Pallotti School, Kigali",
+        short: "School",
+        coordinates: [-1.9697, 30.0795],
+        role: "Documented school vaccination example",
+        note: "UNICEF documented Primary Grade 6 girls receiving HPV vaccination at St. Vincent Pallotti School in Kigali in 2018. The point is placed at the publicly mapped Gikondo campus area.",
+        source: "S12/OSM",
+        year: "2018",
+        markerType: "site"
+      },
+      butaro: {
+        id: "butaro",
+        order: 4,
+        name: "Butaro Hospital",
+        short: "Butaro",
+        coordinates: [-1.409722, 29.840000],
+        role: "Documented cervical cancer care continuum",
+        note: "UNICEF documented cervical cancer treatment at Butaro Hospital while explaining that vaccination must be paired with screening and treatment. This is not presented as an HPV vaccination site.",
+        source: "S12",
+        year: "2018 field report",
+        markerType: "context"
+      }
+    };
+
+    const RWANDA_STORY_TRAIL = ["national", "gakenke", "pallotti", "butaro"];
+
+    const STORY_STEPS = [
+      {
+        title: "National commitment and coordination",
+        place: "Kigali · national programme context",
+        copy: "Rwanda treated cervical cancer prevention as a national priority and coordinated health and education institutions before delivery began.",
+        mapCue: "Kigali is shown as a country-level coordination context, not as a specific vaccination facility.",
+        year: "2011",
+        source: "S1, S11",
+        anchor: "national"
+      },
+      {
+        title: "Community sensitization before vaccination",
+        place: "Gakenke District · documented example",
+        copy: "UNICEF documented community leaders speaking with parents in town halls and church gatherings in Gakenke, while students learned about HPV vaccination at school.",
+        mapCue: "The map highlights Gakenke as a documented sensitization example. It is one example within a nationwide communication effort.",
+        year: "2011 programme; example reported 2018",
+        source: "S1, S12",
+        anchor: "gakenke"
+      },
+      {
+        title: "School-based vaccine delivery",
+        place: "St. Vincent Pallotti School, Kigali",
+        copy: "UNICEF documented Primary Grade 6 girls receiving HPV vaccination at St. Vincent Pallotti School in Kigali, illustrating Rwanda’s school-based delivery platform.",
+        mapCue: "The school marker represents a documented vaccination example, not a complete list of participating schools.",
+        year: "2018 documented example",
+        source: "S12",
+        anchor: "pallotti"
+      },
+      {
+        title: "Identification of girls who were missed",
+        place: "National school and community network",
+        copy: "Teachers, health workers, and community networks helped identify eligible girls who were absent on vaccination day or were not enrolled in school.",
+        mapCue: "No individual follow-up site is pinned because the national study did not publish a complete facility or household location list.",
+        year: "2011",
+        source: "S1",
+        anchor: "national"
+      },
+      {
+        title: "Health-facility and community follow-up",
+        place: "National immunization system",
+        copy: "Girls missed through school delivery could be reached through health facilities or community follow-up, extending vaccination beyond a single school day.",
+        mapCue: "The national marker is used because the evidence describes a system-wide pathway rather than a named clinic.",
+        year: "2011",
+        source: "S1, S13",
+        anchor: "national"
+      },
+      {
+        title: "High full-course coverage",
+        place: "National programme result",
+        copy: "The 2011 rollout achieved 93.23% coverage for the complete three-dose course among Grade 6 girls.",
+        mapCue: "This is a national result and is not assigned to Gakenke, Kigali, Butaro, or any other local location.",
+        year: "2011",
+        source: "S1",
+        anchor: "national"
+      },
+      {
+        title: "Integration into routine immunization",
+        place: "National immunization system",
+        copy: "Rwanda later shifted from the original grade-targeted catch-up model toward routine, age-based vaccination for 12-year-old girls.",
+        mapCue: "The map returns to the national programme marker because the transition was system-wide, not limited to one school or district.",
+        year: "2015 onward",
+        source: "S2, S8",
+        anchor: "national"
+      },
+      {
+        title: "Vaccination within a wider elimination pathway",
+        place: "Butaro Hospital · treatment continuum example",
+        copy: "Rwanda’s progress depends on more than vaccination. UNICEF’s Butaro Hospital reporting illustrates the continuing need for screening, diagnosis, referral, and treatment for women already at risk.",
+        mapCue: "Butaro is shown as a documented treatment-continuum example, not as a vaccination site and not as proof that cervical cancer has been eliminated.",
+        year: "2018 field report; 2024–2027 strategy",
+        source: "S9, S12",
+        anchor: "butaro"
+      }
+    ];
+
+    const RWANDA_DELIVERY_INFRASTRUCTURE = {
+      milestones: [
+        {
+          date: "2011",
+          title: "National school-based introduction",
+          detail: "Rwanda introduced HPV vaccination nationally and reached Grade 6 girls through schools, with community involvement for girls absent or not enrolled.",
+          classification: "Observed programme design",
+          source: "S1"
+        },
+        {
+          date: "2014 onward",
+          title: "Integrated routine, age-based delivery",
+          detail: "The national immunization plan recorded a shift from the initial school-grade approach to an age-based target of 12-year-old girls within routine immunization.",
+          classification: "Official programme integration",
+          source: "S8"
+        },
+        {
+          date: "2025 report",
+          title: "Coverage maintained above 90%",
+          detail: "WHO Africa reported, using Rwanda Biomedical Centre data, that Rwanda had maintained over 90% HPV vaccination coverage among girls aged 9–15 since programme launch.",
+          classification: "Reported national progress",
+          source: "S10"
+        },
+        {
+          date: "2024–2027 plan",
+          title: "Sustain and strengthen the programme",
+          detail: "The national plan sets vaccination targets of 91.8% in 2024 and 94.5% in 2027 and plans to vaccinate 627,889 girls across 2024–2027. These are planned targets, not observed future results.",
+          classification: "National plan and targets",
+          source: "S9"
+        }
+      ],
+      dataStatus: [
+        {
+          status: "available",
+          label: "National governance and supply-chain structure",
+          detail: "RBC officially describes national coordination of routine immunization, vaccines, vaccine devices, and the supply chain. [S11]"
+        },
+        {
+          status: "available",
+          label: "Delivery and follow-up model",
+          detail: "School delivery, advance sensitization, identification of missed girls, and facility/community follow-up are documented for the 2011 programme. [S1]"
+        },
+        {
+          status: "available",
+          label: "Routine-system integration",
+          detail: "Official planning documents describe age-based routine delivery, health-centre integration, outreach, community health workers, local-language communication, and AEFI monitoring. [S8]"
+        }
+      ]
+    };
+
+    const NIGERIA_ROLLOUT_INFRASTRUCTURE = {
+      milestones: [
+        {
+          date: "Oct 2023",
+          title: "National introduction",
+          detail: "HPV vaccination was introduced into routine immunization using a single-dose schedule for girls ages 9–14.",
+          classification: "Program introduction",
+          source: "S5"
+        },
+        {
+          date: "Oct 2023",
+          title: "Initial campaign target",
+          detail: "7.7 million girls ages 9–14 were targeted. This is a target, not a coverage percentage.",
+          classification: "Campaign target",
+          source: "S5"
+        },
+        {
+          date: "2024",
+          title: "Phased expansion",
+          detail: "Later phases expanded rollout across additional states. State names and dates are not mapped unless they are confirmed by a cited source.",
+          classification: "National rollout expansion",
+          source: "S5"
+        },
+        {
+          date: "Oct 2025",
+          title: "Reported cumulative milestone",
+          detail: "More than 15 million girls were reported protected. This is not a routine annual coverage indicator.",
+          classification: "Reported milestone",
+          source: "S6"
+        }
+      ],
+      dataStatus: [
+        {
+          status: "available",
+          label: "National introduction and target",
+          detail: "The October 2023 introduction and the target of 7.7 million girls ages 9–14 are included and clearly labeled as an introduction and a campaign target. [S5]"
+        },
+        {
+          status: "available",
+          label: "Reported scale milestone",
+          detail: "The October 2025 report of more than 15 million girls protected is shown as a cumulative milestone, not as annual coverage. [S6]"
+        },
+        {
+          status: "available",
+          label: "Country-level geographic context",
+          detail: "The national boundary and programme marker help orient the map without adding unsupported state participation, clinics, schools, or local coverage. [NATURAL_EARTH][S5][S6]"
+        }
+      ]
+    };
+
+    const NIGERIA_TIMELINE = [
+      { date: "October 2023", title: "Vaccine introduced into routine immunization", detail: "Nigeria introduced HPV vaccination into routine immunization using a single-dose schedule for girls ages 9–14.", classification: "Program introduction", source: "S5" },
+      { date: "October 2023", title: "Initial target: 7.7 million girls", detail: "The initial rollout targeted 7.7 million girls ages 9–14. This is a campaign target, not a reported coverage percentage.", classification: "Target", source: "S5" },
+      { date: "2024", title: "Later phases expanded rollout", detail: "Later phases expanded the rollout across additional states. Individual states are not highlighted because the sources used here did not provide a complete, verified timeline for each state.", classification: "Rollout expansion", source: "S5" },
+      { date: "October 2025", title: "More than 15 million girls reported protected", detail: "Gavi reported that Nigeria's rollout had protected more than 15 million girls. This is a reported campaign milestone, not a routine annual coverage indicator.", classification: "Reported cumulative milestone", source: "S6" },
+      { date: "Next phase", title: "Sustainable routine delivery and equitable outreach", detail: "The emerging challenge is reliable routine delivery, reaching girls in and out of school, addressing misinformation, and supporting state and local implementation.", classification: "Project recommendation", source: "S6" }
+    ];
+
+    const CHW_STOPS = [
+      {
+        title: "Stop 1: School",
+        scenario: "Several eligible girls missed vaccination day. What should the outreach team do?",
+        choices: [
+          { text: "Remove them from the list.", correct: false, feedback: "Removing missed girls weakens follow-up and equity." },
+          { text: "Wait until the following year.", correct: false, feedback: "Waiting risks losing contact and leaves a preventable gap." },
+          { text: "Create a follow-up list and contact their families.", correct: true, feedback: "Strong choice. Missed-girl tracking turns a one-day campaign into an ongoing delivery system.", gains: { trust: 3, reach: 7, follow: 15, coordination: 8 } }
+        ]
+      },
+      {
+        title: "Stop 2: Home Visit",
+        scenario: "A parent has heard a rumor that the HPV vaccine affects fertility. How do you respond?",
+        choices: [
+          { text: "Tell the parent the rumor is ridiculous.", correct: false, feedback: "Shaming can deepen distrust and close the conversation." },
+          { text: "Acknowledge the concern, explain that HPV vaccination prevents infections that can lead to cervical cancer, and offer trustworthy information.", correct: true, feedback: "Strong choice. Respectful listening plus clear prevention information supports trust.", gains: { trust: 18, reach: 3, follow: 4, coordination: 2 } },
+          { text: "Avoid the topic and repeat the appointment date.", correct: false, feedback: "Avoiding the concern leaves misinformation unaddressed." }
+        ]
+      },
+      {
+        title: "Stop 3: Community Meeting",
+        scenario: "Which messenger strategy is most likely to support local trust?",
+        choices: [
+          { text: "Use health workers only.", correct: false, feedback: "Health workers matter, but one messenger group may not reach every audience." },
+          { text: "Use teachers, health workers, traditional or religious leaders, and community mobilizers together.", correct: true, feedback: "Strong choice. Multiple locally trusted messengers can reinforce consistent information.", gains: { trust: 14, reach: 8, follow: 4, coordination: 12 } },
+          { text: "Rely on generic social-media advertising alone.", correct: false, feedback: "Generic advertising alone may not address local questions or reach everyone equitably." }
+        ]
+      },
+      {
+        title: "Stop 4: Clinic or Outreach Site",
+        scenario: "How should the program reach girls who are not attending school?",
+        choices: [
+          { text: "Clinic access only.", correct: false, feedback: "Clinic-only access may miss girls facing distance, cost, or awareness barriers." },
+          { text: "School vaccination only.", correct: false, feedback: "School-only delivery does not reach girls who are not enrolled or are absent." },
+          { text: "Combine school delivery with clinics and community outreach.", correct: true, feedback: "Strong choice. A hybrid model creates more than one path to vaccination.", gains: { trust: 6, reach: 18, follow: 8, coordination: 10 } }
+        ]
+      }
+    ];
+
+    const POLICY_STRATEGIES = [
+      { id: "school", label: "School-based delivery", weight: 8, note: "Addresses access by bringing vaccination to a familiar institution.", gains: { trust: 2, reach: 12, follow: 2, coordination: 6 } },
+      { id: "outschool", label: "Outreach for out-of-school girls", weight: 10, note: "Addresses exclusion from school-based delivery.", gains: { trust: 4, reach: 14, follow: 8, coordination: 4 } },
+      { id: "chw", label: "CHW or community-mobilizer follow-up", weight: 10, note: "Addresses missed appointments, household questions, and follow-up gaps.", gains: { trust: 8, reach: 6, follow: 15, coordination: 5 } },
+      { id: "language", label: "Local-language communication", weight: 7, note: "Addresses comprehension barriers and improves respectful dialogue.", gains: { trust: 12, reach: 3, follow: 2, coordination: 2 } },
+      { id: "teachers", label: "Teacher engagement", weight: 6, note: "Addresses school coordination and parent communication.", gains: { trust: 6, reach: 6, follow: 3, coordination: 6 } },
+      { id: "leaders", label: "Traditional and religious leader engagement", weight: 7, note: "Addresses trust and community legitimacy.", gains: { trust: 10, reach: 5, follow: 1, coordination: 4 } },
+      { id: "routine", label: "Routine health-facility integration", weight: 11, note: "Addresses continuity after a campaign and creates ongoing access points.", gains: { trust: 3, reach: 8, follow: 7, coordination: 9 } },
+      { id: "mobile", label: "Mobile outreach", weight: 7, note: "Addresses geographic access barriers.", gains: { trust: 2, reach: 12, follow: 3, coordination: 5 } },
+      { id: "coldchain", label: "Transport and cold-chain support", weight: 9, note: "Addresses last-mile logistics and service reliability.", gains: { trust: 1, reach: 6, follow: 2, coordination: 13 } },
+      { id: "tracking", label: "Missed-girl tracking", weight: 9, note: "Addresses incomplete follow-up and prevents girls from disappearing from the delivery pathway.", gains: { trust: 2, reach: 4, follow: 15, coordination: 7 } },
+      { id: "funding", label: "State-level funding", weight: 8, note: "Addresses uneven implementation capacity across a federal system.", gains: { trust: 1, reach: 5, follow: 4, coordination: 14 } },
+      { id: "accountability", label: "Accountability and monitoring", weight: 8, note: "Addresses weak feedback loops and helps sustain implementation quality.", gains: { trust: 3, reach: 2, follow: 7, coordination: 14 } }
+    ];
+
+    const MODE_CONFIG = {
+      rwanda: {
+        label: "Rwanda",
+        badge: "RW",
+        title: "Rwanda · How the program worked",
+        description: "Rwanda evidence, the implementation path, and comparison tools.",
+        tabs: ["overview", "political", "delivery", "burden", "rwanda-story", "interviews", "data", "sources"],
+        defaultTab: "overview",
+        defaultLocation: "kigali"
+      },
+      nigeria: {
+        label: "Nigeria",
+        badge: "NG",
+        title: "Nigeria · Current rollout and next steps",
+        description: "Nigeria's rollout so far, remaining access challenges, and proposed next steps.",
+        tabs: ["overview", "political", "delivery", "burden", "nigeria-timeline", "chw", "policy", "interviews", "myths", "data", "sources"],
+        defaultTab: "overview",
+        defaultLocation: "abuja"
+      },
+      compare: {
+        label: "Both",
+        badge: "RW + NG",
+        title: "Rwanda and Nigeria · Side-by-side comparison",
+        description: "A side-by-side view that keeps coverage, targets, total vaccinations, and cancer estimates clearly separated.",
+        tabs: ["overview", "political", "delivery", "burden", "interviews", "data", "sources"],
+        defaultTab: "overview",
+        defaultLocation: null
+      }
+    };
+
+    const TAB_LABELS = {
+      overview: { rwanda: "Rwanda Overview", nigeria: "Nigeria Overview", compare: "Comparison Overview" },
+      political: { rwanda: "Rwanda: Political Will", nigeria: "Nigeria: Political Will", compare: "Compare Political Will" },
+      delivery: { rwanda: "Rwanda: Delivery", nigeria: "Nigeria: Delivery & Rollout", compare: "Compare Delivery Systems" },
+      burden: { rwanda: "Rwanda: Burden & Equity", nigeria: "Nigeria: Burden & Equity", compare: "Compare Burden & Equity" },
+      interviews: { rwanda: "Rwanda Interview", nigeria: "Nigeria Interview", compare: "Interviews" },
+      data: { rwanda: "Rwanda Data Notes", nigeria: "Nigeria Data Notes", compare: "Comparison Data Notes" },
+      sources: { rwanda: "Sources", nigeria: "Sources", compare: "Sources" }
+    };
+
+    const INTERVIEW_JOURNEYS = {
+      stef: {
+        source: '[INT1]',
+        steps: [
+          {
+            short: 'Scale',
+            title: 'Scale is a central implementation issue',
+            copy: 'Bertozzi emphasized that Nigeria’s size is not a minor contextual difference. Rwanda has roughly 14 million people and a comparatively centralized administrative structure, while Nigeria has more than 200 million people distributed across 36 states, the Federal Capital Territory, hundreds of local government areas, and highly varied political, cultural, linguistic, and health-system environments.',
+            implication: 'A strategy coordinated relatively consistently in Rwanda can become fragmented when transferred to Nigeria without state-level adaptation.'
+          },
+          {
+            short: 'Execution',
+            title: 'Agreement is not the same as execution',
+            copy: 'In his view, public-health success depends not only on whether decision-makers support an intervention in principle, but on whether institutions can carry it through operationally. Funding, staffing, defined responsibilities, monitoring, and follow-through all determine whether a policy becomes a functioning programme.',
+            implication: 'Nigeria needs structures that turn endorsement into dependable action.'
+          },
+          {
+            short: 'Rwanda',
+            title: 'Rwanda’s comparative advantage is operational follow-through',
+            copy: 'Bertozzi noted that Rwanda has often been more successful at converting plans into coordinated systems. Government agencies, local authorities, schools, health workers, and implementing organizations are more likely to work within a shared structure and carry out assigned responsibilities, which helps explain Rwanda’s public-health reputation.',
+            implication: 'Rwanda’s success reflects institutional coordination as much as technical design.'
+          },
+          {
+            short: 'Nigeria',
+            title: 'National plans can lose momentum during implementation',
+            copy: 'He contrasted Rwanda’s coordination capacity with implementation challenges in Nigeria. Stakeholders may participate in planning and agree with proposed interventions, but responsibilities can become unclear, funding may not reach the intended level, local actors may face competing priorities, and implementation may vary substantially across regions as programmes move from national plans to state and local delivery.',
+            implication: 'The deeper challenge is building mechanisms that make implementation reliable across a large and decentralized system.'
+          },
+          {
+            short: 'CyberRwanda',
+            title: 'CyberRwanda offers a caution about implementation and published descriptions',
+            copy: 'Bertozzi explained that CyberRwanda was not as successful in practice as some descriptions might suggest. Even an innovative and well-designed intervention did not automatically produce the desired outcomes. User engagement, delivery conditions, institutional support, and the behaviour of the intended audience all shaped the programme’s actual effects.',
+            implication: 'Published descriptions can make programmes appear cleaner or more successful than implementation realities.'
+          },
+          {
+            short: 'Implication',
+            title: 'What Nigeria would need to adapt Rwanda’s HPV lessons',
+            copy: 'The interview shifted the project away from simple policy transfer. For Nigeria, adopting Rwanda’s strategies would not be enough: school delivery would require coordination across education systems and immunization teams, alternatives would be needed for girls out of school, community outreach would require regionally trusted actors, and national commitment would need to be reinforced through state financing, measurable targets, monitoring, and accountability.',
+            implication: 'The most transferable lesson is not a single tactic, but the bridge between commitment and execution.'
+          }
+        ]
+      },
+      olu: {
+        source: '[INT2]',
+        steps: [
+          {
+            short: 'Access',
+            title: 'Awareness has improved, but access remains a major barrier',
+            copy: 'Olu described a context in which community awareness around cervical-cancer prevention had increased through advocacy and donor investment, yet access to actual interventions remained a central problem. She recalled earlier periods when HPV vaccination was largely available through doctors’ offices, paid for out of pocket, and therefore difficult to access consistently.',
+            implication: 'Awareness campaigns matter, but access and affordability determine who actually receives services.'
+          },
+          {
+            short: 'Equity',
+            title: 'Education and income shape access to prevention and care',
+            copy: 'She emphasized that women’s health outcomes are closely tied to education and income. These factors influence whether someone has a family practitioner, seeks preventive care, returns for regular screening, or reaches follow-up services. In her work, she interacted primarily with lower-income and less-educated populations and noted that key populations such as female sex workers face distinct access challenges.',
+            implication: 'Nigeria’s HPV strategy has to be equity-focused, not simply coverage-focused.'
+          },
+          {
+            short: 'Trust',
+            title: 'Stigma, religion, and sexuality shape how messages are received',
+            copy: 'Olu described Nigerian society as strongly shaped by religious sentiment and cultural discomfort around discussing sexuality. These norms can complicate communication about HPV and adolescent vaccination, even when the underlying public-health goal is cancer prevention.',
+            implication: 'Trusted messengers and respectful language are essential parts of implementation.'
+          },
+          {
+            short: 'Community',
+            title: 'Low-cost community outreach can move services closer to women',
+            copy: 'She highlighted the value of inexpensive, community-level interventions. One example from her work involved going to marketplaces, announcing that examinations were available, and conducting quick cervical-cancer assessments using visual inspection with acetic acid. The approach was simple, low-cost, and made screening visible and accessible within everyday community spaces.',
+            implication: 'Not every effective intervention has to be large, high-profile, or clinic-bound.'
+          },
+          {
+            short: 'Referral',
+            title: 'Community screening worked because it linked women to follow-up care',
+            copy: 'The marketplace initiative did not end with screening itself. Women identified as at risk were referred onward to health professionals for follow-up and further treatment, making the programme an access-and-referral pathway rather than a one-off outreach event.',
+            implication: 'HPV vaccination and cervical-cancer prevention efforts need clear referral systems, not isolated touchpoints.'
+          },
+          {
+            short: 'Integration',
+            title: 'Integration with women’s-health and HIV services could strengthen delivery',
+            copy: 'Olu also pointed to the value of linking HPV vaccination and cervical-cancer prevention with broader women’s-health and HIV initiatives. Reaching overlapping populations through more than one service platform can reduce fragmentation and make prevention feel more relevant and continuous.',
+            implication: 'Nigeria’s strategy should pair school and clinic delivery with trusted outreach, referral pathways, and integration with services that already reach underserved women and families.'
+          }
+        ]
+      }
+    };
+
+    const state = {
+      mode: "rwanda",
+      selectedLocationId: "kigali",
+      activeTab: "overview",
+      lastTabByMode: { rwanda: "overview", nigeria: "overview", compare: "overview" },
+      map: null,
+      tileLayer: null,
+      markers: {},
+      layers: {},
+      storyIndex: 0,
+      storyActive: false,
+      timelineIndex: 0,
+      chwIndex: 0,
+      chwAnswered: false,
+      chwMeters: { trust: 10, reach: 10, follow: 10, coordination: 10 },
+      policySelected: new Set(),
+      interviewIndex: { stef: 0, olu: 0 },
+      lastFocused: null
+    };
+
+    const els = {
+      sidebar: document.getElementById("sidebar"),
+      mobileMenu: document.getElementById("mobileMenu"),
+      closeDrawer: document.getElementById("closeDrawer"),
+      fallback: document.getElementById("mapFallback"),
+      fallbackSelection: document.getElementById("fallbackSelection"),
+      mapStatus: document.getElementById("mapStatus"),
+      mapStatusText: document.getElementById("mapStatusText"),
+      compareOverlay: document.getElementById("compareOverlay"),
+      notesModal: document.getElementById("notesModal"),
+      hpvModal: document.getElementById("hpvModal"),
+      modeContext: document.getElementById("modeContext"),
+      modeBadge: document.getElementById("modeBadge"),
+      modeTitle: document.getElementById("modeTitle"),
+      modeDescription: document.getElementById("modeDescription"),
+      tabList: document.getElementById("tabList")
+    };
+
+    function safeText(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function setMapStatus(kind, message) {
+      els.mapStatus.classList.remove("online", "offline");
+      if (kind) els.mapStatus.classList.add(kind);
+      els.mapStatusText.textContent = message;
+    }
+
+    function activateFallback(message) {
+      els.fallback.style.zIndex = "2";
+      setMapStatus("offline", message || (navigator.onLine ? "Map could not load" : "Offline"));
+    }
+
+    function hideFallback() {
+      els.fallback.style.zIndex = "0";
+    }
+
+    function getModeLabel(mode) {
+      return MODE_CONFIG[mode]?.label || "Country view";
+    }
+
+    function updateModeContent() {
+      const mode = state.mode;
+      document.querySelectorAll("[data-country-content]").forEach(element => {
+        const scope = element.dataset.countryContent;
+        const show = mode === "compare" || scope === mode || scope === "all";
+        element.hidden = !show;
+      });
+
+      document.querySelectorAll(".location-card").forEach(card => {
+        const location = LOCATIONS[card.dataset.locationId];
+        const show = mode === "compare" || !location ||
+          (mode === "rwanda" && location.country === "Rwanda") ||
+          (mode === "nigeria" && location.country === "Nigeria");
+        card.hidden = !show;
+      });
+
+      renderDeliveryChain();
+      renderTrustSignals();
+      renderInterviewPlayers();
+      updateBoundaryVisibility();
+      renderLocalResourceLayer();
+    }
+
+    function updateModeNavigation() {
+      const config = MODE_CONFIG[state.mode];
+      const tabs = Array.from(document.querySelectorAll(".tab-btn"));
+
+      tabs.forEach(btn => {
+        const available = config.tabs.includes(btn.dataset.tab);
+        btn.hidden = !available;
+        btn.disabled = !available;
+        btn.setAttribute("aria-hidden", String(!available));
+        const labels = TAB_LABELS[btn.dataset.tab];
+        if (labels && labels[state.mode]) btn.textContent = labels[state.mode];
+      });
+
+      els.tabList.setAttribute("aria-label", config.label + " project sections");
+      els.modeContext.dataset.mode = state.mode;
+      els.modeBadge.textContent = config.badge;
+      els.modeTitle.textContent = config.title;
+      els.modeDescription.textContent = config.description;
+    }
+
+    function switchMode(mode, options = {}) {
+      if (!MODE_CONFIG[mode]) return;
+      state.mode = mode;
+      const config = MODE_CONFIG[mode];
+
+      document.querySelectorAll(".mode-btn").forEach(btn => {
+        const active = btn.dataset.mode === mode;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-pressed", String(active));
+      });
+
+      updateModeNavigation();
+      updateModeContent();
+
+      els.fallbackSelection.textContent = "Selected country mode: " + config.label;
+      els.compareOverlay.hidden = mode !== "compare";
+      const legend = document.getElementById("legendBox");
+      if (legend) legend.style.display = mode === "compare" ? "none" : "";
+
+      const requestedTab = options.openTab;
+      const rememberedTab = state.lastTabByMode[mode];
+      const desiredTab = config.tabs.includes(requestedTab)
+        ? requestedTab
+        : config.tabs.includes(state.activeTab)
+          ? state.activeTab
+          : config.tabs.includes(rememberedTab)
+            ? rememberedTab
+            : config.defaultTab;
+
+      activateTab(desiredTab, { skipModeSync: true });
+
+      if (state.map) {
+        try {
+          if (mode === "rwanda") state.map.flyTo([-1.9403, 29.8739], 8, { animate: true, duration: 0.8 });
+          if (mode === "nigeria") state.map.flyTo([9.082, 8.6753], 5, { animate: true, duration: 0.8 });
+          if (mode === "compare") state.map.fitBounds([[-4.5, 2.5], [14.5, 32.5]], { padding: [35, 35], animate: true });
+          updateMarkerVisibility();
+          if (mode !== 'rwanda') clearRwandaStoryLayer();
+          else if (state.storyActive && state.activeTab === 'rwanda-story') renderRwandaStoryLayer(STORY_STEPS[state.storyIndex]);
+        } catch (error) {
+          console.warn("Mode switch map update failed:", error);
+        }
+      }
+
+      if (mode !== "compare" && config.defaultLocation && options.selectDefaultLocation !== false) {
+        const selected = LOCATIONS[state.selectedLocationId];
+        if (!selected || selected.country !== config.label) {
+          selectLocation(config.defaultLocation, false);
+        }
+      }
+    }
+
+    function activateTab(tabName, options = {}) {
+      const target = document.querySelector('.tab-btn[data-tab="' + tabName + '"]');
+      if (!target) return;
+
+      if (!MODE_CONFIG[state.mode].tabs.includes(tabName) && !options.skipModeSync) {
+        const ownerMode = tabName === "rwanda-story"
+          ? "rwanda"
+          : ["nigeria-timeline", "chw", "policy", "myths"].includes(tabName)
+            ? "nigeria"
+            : "compare";
+        switchMode(ownerMode, { openTab: tabName });
+        return;
+      }
+
+      const visibleTabs = Array.from(document.querySelectorAll(".tab-btn")).filter(btn => !btn.hidden);
+      if (!visibleTabs.includes(target)) return;
+
+      state.activeTab = tabName;
+      state.lastTabByMode[state.mode] = tabName;
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        const active = btn.dataset.tab === tabName && !btn.hidden;
+        btn.setAttribute("aria-selected", String(active));
+        btn.tabIndex = active ? 0 : -1;
+      });
+
+      document.querySelectorAll(".tab-panel").forEach(panel => {
+        panel.hidden = panel.id !== "panel-" + tabName;
+      });
+
+      target.scrollIntoView({ inline: "center", block: "nearest" });
+    }
+
+    function markerIcon(location, selected = false, variant = "program") {
+      if (!window.L) return null;
+      const cls = variant === "interview" ? " interview" : variant === "policy" ? " policy" : variant === "resource" ? " resource" : "";
+      return L.divIcon({
+        className: "custom-marker-wrapper",
+        html: '<div class="custom-marker' + cls + (selected ? ' selected' : '') + '" style="background:' + location.color + '"><span>' + safeText(location.abbreviation) + '</span></div>',
+        iconSize: [38, 38],
+        iconAnchor: [19, 35],
+        popupAnchor: [0, -34]
+      });
+    }
+
+    function popupHTML(location) {
+      return '<div>' +
+        '<h3 class="popup-title">' + safeText(location.name) + '</h3>' +
+        '<div class="popup-type">' + safeText(location.country + ' · ' + location.type) + '</div>' +
+        '<p class="popup-copy">' + safeText(location.description) + '</p>' +
+        '<div class="popup-data"><strong>Administrative level:</strong> ' + safeText(location.level) + '<br>' +
+        '<strong>Source / year:</strong> [' + safeText(location.source) + '] · ' + safeText(location.year) + '<br>' +
+        safeText(location.extra) + '</div></div>';
+    }
+
+    function selectLocation(id, moveMap = true) {
+      const location = LOCATIONS[id];
+      if (!location) return;
+      state.selectedLocationId = id;
+      document.querySelectorAll('.location-card').forEach(card => card.classList.toggle('active', card.dataset.locationId === id));
+      els.fallbackSelection.textContent = "Selected: " + location.name + " · " + location.type;
+
+      if (state.map && state.markers[id]) {
+        try {
+          Object.entries(state.markers).forEach(([key, marker]) => {
+            if (LOCATIONS[key]) marker.setIcon(markerIcon(LOCATIONS[key], key === id));
+          });
+          if (moveMap) state.map.flyTo(location.coordinates, location.zoom, { animate: true, duration: 0.75 });
+          state.markers[id].openPopup();
+        } catch (error) {
+          console.warn("Location selection map update failed:", error);
+        }
+      }
+    }
+
+    function buildSourceList() {
+      const container = document.getElementById('sourceList');
+      container.innerHTML = '';
+      Object.entries(SOURCES).forEach(([id, source]) => {
+        const card = document.createElement('article');
+        card.className = 'source-card';
+        card.innerHTML = '<h4>[' + safeText(id) + '] ' + safeText(source.title) + '</h4>' +
+          '<p><strong>Organization:</strong> ' + safeText(source.organization) + '<br>' +
+          '<strong>Publication year:</strong> ' + safeText(source.publicationYear) + '<br>' +
+          '<strong>Data year:</strong> ' + safeText(source.dataYear) + '<br>' +
+          '<strong>Type:</strong> ' + safeText(source.type) + '<br>' +
+          '<strong>Limitations:</strong> ' + safeText(source.limitations) + '</p>' +
+          '<a href="' + safeText(source.url) + '" target="_blank" rel="noopener noreferrer" aria-label="' + safeText(source.linkLabel || ('Open source: ' + source.title)) + '">' + safeText(source.linkLabel || 'Open article or report') + ' ↗</a>';
+        container.appendChild(card);
+      });
+    }
+
+    function renderDeliveryChain() {
+      const container = document.getElementById("deliveryChain");
+      if (!container) return;
+      const modes = state.mode === "compare" ? ["rwanda", "nigeria"] : [state.mode];
+      container.innerHTML = modes.map(mode => {
+        const chain = DELIVERY_CHAINS[mode];
+        if (!chain) return "";
+        const steps = chain.steps.map((step, index) =>
+          '<article class="chain-step">' +
+            '<span class="chain-number">' + (index + 1) + '</span>' +
+            '<strong>' + safeText(step.title) + '</strong>' +
+            '<p>' + safeText(step.detail) + '</p>' +
+            '<span class="chain-evidence ' + safeText(step.kind) + '">' + safeText(step.evidence) + '</span>' +
+            '<span class="table-meta">' + safeText(step.source) + '</span>' +
+          '</article>'
+        ).join("");
+        return '<section class="chain-country" aria-label="' + safeText(chain.title) + '">' +
+          '<div class="chain-country-title"><span style="background:' + safeText(chain.color) + '">' + safeText(chain.badge) + '</span>' + safeText(chain.title) + '</div>' +
+          '<div class="delivery-chain">' + steps + '</div>' +
+        '</section>';
+      }).join("");
+    }
+
+    function renderInterviewPlayers() {
+      ["stef", "olu"].forEach(key => {
+        const container = document.getElementById('interviewPlayer-' + key);
+        const interview = INTERVIEW_JOURNEYS[key];
+        if (!container || !interview) return;
+        const index = Math.max(0, Math.min(state.interviewIndex[key] || 0, interview.steps.length - 1));
+        state.interviewIndex[key] = index;
+        const step = interview.steps[index];
+        const progress = ((index + 1) / interview.steps.length) * 100;
+        const nodes = interview.steps.map((item, i) =>
+          '<button class="interview-node' + (i === index ? ' active' : '') + '" type="button" data-interview="' + key + '" data-step="' + i + '" aria-pressed="' + String(i === index) + '">' +
+            '<span>' + (i + 1) + '</span>' +
+            '<small>' + safeText(item.short) + '</small>' +
+          '</button>'
+        ).join('');
+        container.innerHTML =
+          '<div class="interview-progress">' +
+            '<span>Theme ' + (index + 1) + ' of ' + interview.steps.length + '</span>' +
+            '<div class="interview-progress-bar" aria-hidden="true"><span style="width:' + progress + '%;"></span></div>' +
+            '<span>' + safeText(interview.source) + '</span>' +
+          '</div>' +
+          '<div class="interview-rail" role="list" aria-label="Interview themes">' + nodes + '</div>' +
+          '<div class="interview-detail">' +
+            '<p class="section-kicker" style="margin-bottom:0;">Current theme</p>' +
+            '<h4>' + safeText(step.title) + '</h4>' +
+            '<p>' + safeText(step.copy) + '</p>' +
+            '<div class="highlight-item"><strong>Why it matters:</strong> ' + safeText(step.implication) + '</div>' +
+          '</div>' +
+          '<div class="interview-nav">' +
+            '<button class="btn" type="button" data-interview-nav="prev" data-interview="' + key + '"' + (index === 0 ? ' disabled' : '') + '>Back</button>' +
+            '<button class="btn primary" type="button" data-interview-nav="next" data-interview="' + key + '"' + (index === interview.steps.length - 1 ? ' disabled' : '') + '>Next theme</button>' +
+          '</div>';
+      });
+    }
+
+    function stepInterview(key, direction) {
+      const interview = INTERVIEW_JOURNEYS[key];
+      if (!interview) return;
+      const current = state.interviewIndex[key] || 0;
+      const next = current + direction;
+      if (next < 0 || next >= interview.steps.length) return;
+      state.interviewIndex[key] = next;
+      renderInterviewPlayers();
+    }
+
+    function renderTrustSignals() {
+      const container = document.getElementById("trustSignals");
+      if (!container) return;
+      const modes = state.mode === "compare" ? ["rwanda", "nigeria"] : [state.mode];
+      container.innerHTML = modes.map(mode => {
+        const group = TRUST_SIGNALS[mode];
+        if (!group) return "";
+        const signals = group.signals.map(signal =>
+          '<article class="trust-signal">' +
+            '<strong>' + safeText(signal.label) + '</strong>' +
+            '<p>' + safeText(signal.detail) + '</p>' +
+            '<span class="signal-status ' + safeText(signal.kind) + '">' + safeText(signal.status) + '</span>' +
+            '<span class="table-meta">' + safeText(signal.source) + '</span>' +
+          '</article>'
+        ).join("");
+        return '<section class="trust-country-group">' +
+          '<div class="trust-country-head"><span style="background:' + safeText(group.color) + '">' + safeText(group.badge) + '</span><strong>' + safeText(group.title) + '</strong></div>' +
+          '<div class="trust-signal-grid">' + signals + '</div>' +
+        '</section>';
+      }).join("");
+    }
+
+    function boundaryStyle(feature, hover = false) {
+      const country = feature?.properties?.country;
+      const color = country === "Rwanda" ? "#0072b2" : "#009e73";
+      return {
+        color,
+        weight: hover ? 3.5 : 2.2,
+        opacity: 0.95,
+        fillColor: color,
+        fillOpacity: hover ? 0.16 : 0.08,
+        dashArray: state.mode === "compare" ? "" : "5 3"
+      };
+    }
+
+    function boundaryPopupHTML(feature) {
+      const country = feature?.properties?.country || "Country";
+      const summary = country === "Rwanda"
+        ? "National extent for the Rwanda exemplar view. Programme evidence remains national unless a source explicitly reports a local value."
+        : "National extent for Nigeria's rollout and sustainability view. National milestones are not distributed across states.";
+      return '<div><h3 class="popup-title">' + safeText(country) + '</h3>' +
+        '<div class="popup-type">National boundary</div>' +
+        '<p class="popup-copy">' + safeText(summary) + '</p>' +
+        '<div class="popup-data"><strong>Source:</strong> Natural Earth country boundary · [NATURAL_EARTH]</div></div>';
+    }
+
+    function updateBoundaryVisibility() {
+      if (!state.map || !state.layers.boundaries || !window.L) return;
+      try {
+        state.layers.boundaries.clearLayers();
+        const boundaryEnabled = document.querySelector('input[data-layer="boundaries"]')?.checked !== false;
+        if (!boundaryEnabled) return;
+        const visible = {
+          type: "FeatureCollection",
+          features: COUNTRY_BOUNDARIES.features.filter(feature =>
+            state.mode === "compare" ||
+            (state.mode === "rwanda" && feature.properties.country === "Rwanda") ||
+            (state.mode === "nigeria" && feature.properties.country === "Nigeria")
+          )
+        };
+        L.geoJSON(visible, {
+          style: feature => boundaryStyle(feature),
+          onEachFeature: (feature, layer) => {
+            layer.bindTooltip(feature.properties.country, { sticky: true, direction: "top" });
+            layer.bindPopup(boundaryPopupHTML(feature), { maxWidth: 300 });
+            layer.on({
+              mouseover: event => event.target.setStyle(boundaryStyle(feature, true)),
+              mouseout: event => event.target.setStyle(boundaryStyle(feature, false)),
+              click: event => {
+                try { state.map.fitBounds(event.target.getBounds(), { padding: [28, 28] }); }
+                catch (error) { console.warn("Boundary zoom failed:", error); }
+              }
+            });
+          }
+        }).addTo(state.layers.boundaries);
+      } catch (error) {
+        console.warn("Boundary layer could not be rendered:", error);
+      }
+    }
+
+    function getResourcesForMode() {
+      if (state.mode === "compare") return [...LOCAL_RESOURCE_DATA.Rwanda, ...LOCAL_RESOURCE_DATA.Nigeria];
+      return state.mode === "rwanda" ? LOCAL_RESOURCE_DATA.Rwanda : LOCAL_RESOURCE_DATA.Nigeria;
+    }
+
+    function validResourceRecord(resource) {
+      return Boolean(
+        resource &&
+        resource.verified === true &&
+        typeof resource.id === "string" && resource.id.trim() &&
+        typeof resource.name === "string" && resource.name.trim() &&
+        ["Rwanda", "Nigeria"].includes(resource.country) &&
+        Array.isArray(resource.coordinates) && resource.coordinates.length === 2 &&
+        Number.isFinite(Number(resource.coordinates[0])) &&
+        Number.isFinite(Number(resource.coordinates[1]))
+      );
+    }
+
+    function resourcePopupHTML(resource) {
+      const source = resource.source || "Source not supplied";
+      const year = resource.year || "Year unavailable";
+      return '<div>' +
+        '<h3 class="popup-title">' + safeText(resource.name) + '</h3>' +
+        '<div class="popup-type">Verified local resource · ' + safeText(resource.country) + '</div>' +
+        '<p class="popup-copy"><strong>Type:</strong> ' + safeText(resource.resourceType || "Resource") + '<br>' +
+        '<strong>Address:</strong> ' + safeText(resource.address || "Unavailable") + '<br>' +
+        '<strong>Availability:</strong> ' + safeText(resource.availability || "Unavailable") + '</p>' +
+        '<div class="popup-data"><strong>Source / year:</strong> ' + safeText(source) + ' · ' + safeText(year) + '<br>' + safeText(resource.notes || "No additional note supplied.") + '</div>' +
+      '</div>';
+    }
+
+    function updateLocalResourceControl(count) {
+      const control = document.getElementById("localResourceControl");
+      const toggle = document.getElementById("localResourceToggle");
+      const status = document.getElementById("localResourceStatusText");
+      if (!control || !toggle || !status) return;
+      const modeLabel = getModeLabel(state.mode);
+      const available = count > 0;
+      control.hidden = !available;
+      const legendRow = document.getElementById("resourceLegendRow");
+      if (legendRow) legendRow.hidden = !available;
+      toggle.disabled = !available;
+      if (!available) toggle.checked = false;
+      status.textContent = available
+        ? count + " verified service" + (count === 1 ? "" : "s") + " available for " + modeLabel + "."
+        : "";
+    }
+
+    function renderLocalResourceLayer() {
+      const resources = getResourcesForMode().filter(validResourceRecord);
+      updateLocalResourceControl(resources.length);
+      if (!state.map || !state.layers.resources || !window.L) return;
+      try {
+        state.layers.resources.clearLayers();
+        resources.forEach(resource => {
+          const markerData = {
+            name: resource.name,
+            country: resource.country,
+            type: resource.resourceType || "Verified resource",
+            coordinates: [Number(resource.coordinates[0]), Number(resource.coordinates[1])],
+            color: "#3b6f8e",
+            abbreviation: "+"
+          };
+          L.marker(markerData.coordinates, {
+            keyboard: true,
+            title: resource.name + " — verified local resource",
+            icon: markerIcon(markerData, false, "resource")
+          }).bindPopup(resourcePopupHTML(resource), { maxWidth: 310 }).addTo(state.layers.resources);
+        });
+        const toggle = document.getElementById("localResourceToggle");
+        if (toggle && toggle.checked && resources.length) state.layers.resources.addTo(state.map);
+        else if (state.map.hasLayer(state.layers.resources)) state.map.removeLayer(state.layers.resources);
+      } catch (error) {
+        console.warn("Local resource layer could not be rendered:", error);
+      }
+    }
+
+    function renderStoryPathNav() {
+      const nav = document.getElementById('storyPathNav');
+      if (!nav) return;
+      nav.innerHTML = STORY_STEPS.map((step, index) =>
+        '<button class="story-path-step' + (state.storyActive && index === state.storyIndex ? ' active' : '') + '" type="button" data-story-step="' + index + '" aria-label="Open step ' + (index + 1) + ': ' + safeText(step.title) + '">' +
+          '<span class="story-path-node">' + (index + 1) + '</span>' +
+          '<span class="story-path-copy"><strong>' + safeText(step.title) + '</strong><span>' + safeText(step.place) + '</span></span>' +
+          '<span class="story-path-year">' + safeText(step.year) + '</span>' +
+        '</button>'
+      ).join('');
+      nav.querySelectorAll('[data-story-step]').forEach(button => {
+        button.addEventListener('click', () => {
+          state.storyActive = true;
+          state.storyIndex = Number(button.dataset.storyStep);
+          document.getElementById('storyShell').hidden = false;
+          renderStory();
+        });
+      });
+    }
+
+    function storyAnchorPopup(anchor) {
+      return '<h3 class="popup-title">' + safeText(anchor.name) + '</h3>' +
+        '<div class="popup-type">' + safeText(anchor.role) + '</div>' +
+        '<p class="popup-copy">' + safeText(anchor.note) + '</p>' +
+        '<div class="popup-data"><strong>Evidence:</strong> ' + safeText(anchor.year) + ' · [' + safeText(anchor.source) + ']<br><strong>Mapping note:</strong> The dashed line is an evidence trail, not a transport route.</div>';
+    }
+
+    function clearRwandaStoryLayer() {
+      if (!state.map || !state.layers.storyPath) return;
+      try {
+        state.layers.storyPath.clearLayers();
+        if (state.map.hasLayer(state.layers.storyPath)) state.map.removeLayer(state.layers.storyPath);
+      } catch (error) {
+        console.warn('Rwanda story layer could not be cleared:', error);
+      }
+    }
+
+    function storySiteIcon(anchor, active) {
+      const className = 'story-site-marker' + (active ? ' active' : '') + (anchor.markerType === 'context' ? ' context' : '');
+      return L.divIcon({
+        className: 'custom-marker-wrapper',
+        html: '<div class="' + className + '">' + anchor.order + '</div>',
+        iconSize: active ? [42, 42] : [34, 34],
+        iconAnchor: active ? [21, 21] : [17, 17],
+        popupAnchor: [0, -18]
+      });
+    }
+
+    function renderRwandaStoryLayer(step) {
+      if (!state.map || !state.layers.storyPath || !window.L) return;
+      try {
+        const layer = state.layers.storyPath;
+        layer.clearLayers();
+        const trailAnchors = RWANDA_STORY_TRAIL.map(id => RWANDA_STORY_ANCHORS[id]);
+        const activeAnchor = RWANDA_STORY_ANCHORS[step.anchor] || RWANDA_STORY_ANCHORS.national;
+
+        L.polyline(trailAnchors.map(anchor => anchor.coordinates), {
+          color: '#0072b2',
+          weight: 3,
+          opacity: 0.62,
+          dashArray: '8 7',
+          interactive: false
+        }).addTo(layer);
+
+        trailAnchors.forEach(anchor => {
+          const active = anchor.id === activeAnchor.id;
+          L.marker(anchor.coordinates, {
+            keyboard: true,
+            title: anchor.name,
+            icon: storySiteIcon(anchor, active)
+          })
+            .bindTooltip(anchor.short, { direction: 'top', offset: [0, -15] })
+            .bindPopup(storyAnchorPopup(anchor), { maxWidth: 320 })
+            .addTo(layer);
+        });
+
+        layer.addTo(state.map);
+        if (step.anchor === 'national') {
+          const bounds = L.latLngBounds(trailAnchors.map(anchor => anchor.coordinates));
+          state.map.fitBounds(bounds, { padding: [58, 58], maxZoom: 8, animate: true });
+        } else {
+          state.map.flyTo(activeAnchor.coordinates, step.anchor === 'pallotti' ? 13 : 10, { animate: true, duration: 0.75 });
+        }
+      } catch (error) {
+        console.warn('Rwanda story map could not be rendered:', error);
+      }
+    }
+
+    function renderStory() {
+      const step = STORY_STEPS[state.storyIndex];
+      document.getElementById('storyStepLabel').textContent = 'Step ' + (state.storyIndex + 1) + ' of ' + STORY_STEPS.length;
+      document.getElementById('storySource').textContent = step.year + ' · [' + step.source + ']';
+      document.getElementById('storyTitle').textContent = step.title;
+      document.getElementById('storyCopy').textContent = step.copy;
+      document.getElementById('storyMapCue').innerHTML = '<strong>Map view:</strong> ' + safeText(step.mapCue);
+      document.getElementById('storyProgress').style.width = (((state.storyIndex + 1) / STORY_STEPS.length) * 100) + '%';
+      document.getElementById('storyBack').disabled = state.storyIndex === 0;
+      document.getElementById('storyNext').textContent = state.storyIndex === STORY_STEPS.length - 1 ? 'Finish' : 'Next';
+      renderStoryPathNav();
+      switchMode('rwanda', { openTab: 'rwanda-story', selectDefaultLocation: false });
+      renderRwandaStoryLayer(step);
+    }
+
+    function startStory() {
+      state.storyActive = true;
+      state.storyIndex = 0;
+      document.getElementById('storyShell').hidden = false;
+      renderStory();
+    }
+
+    function renderRwandaDeliveryInfrastructure() {
+      const snapshot = document.getElementById("rwandaRolloutSnapshot");
+      const status = document.getElementById("rwandaDataStatus");
+      if (snapshot) {
+        snapshot.innerHTML = RWANDA_DELIVERY_INFRASTRUCTURE.milestones.map(item =>
+          '<div class="rollout-status-item">' +
+            '<time>' + safeText(item.date) + '</time>' +
+            '<div><strong>' + safeText(item.title) + '</strong>' +
+            '<span>' + safeText(item.detail) + ' · ' + safeText(item.classification) + ' · [' + safeText(item.source) + ']</span></div>' +
+          '</div>'
+        ).join("");
+      }
+      if (status) {
+        status.innerHTML = RWANDA_DELIVERY_INFRASTRUCTURE.dataStatus.map(item =>
+          '<div class="data-status-row">' +
+            '<span class="data-status-icon ' + safeText(item.status) + '">' + (item.status === "available" ? "✓" : "…") + '</span>' +
+            '<div><strong>' + safeText(item.label) + '</strong><span>' + safeText(item.detail) + '</span></div>' +
+          '</div>'
+        ).join("");
+      }
+    }
+
+    function renderNigeriaRolloutInfrastructure() {
+      const snapshot = document.getElementById("nigeriaRolloutSnapshot");
+      const status = document.getElementById("nigeriaDataStatus");
+      if (snapshot) {
+        snapshot.innerHTML = NIGERIA_ROLLOUT_INFRASTRUCTURE.milestones.map(item =>
+          '<div class="rollout-status-item">' +
+            '<time>' + safeText(item.date) + '</time>' +
+            '<div><strong>' + safeText(item.title) + '</strong>' +
+            '<span>' + safeText(item.detail) + ' · ' + safeText(item.classification) + ' · [' + safeText(item.source) + ']</span></div>' +
+          '</div>'
+        ).join("");
+      }
+      if (status) {
+        status.innerHTML = NIGERIA_ROLLOUT_INFRASTRUCTURE.dataStatus.map(item =>
+          '<div class="data-status-row">' +
+            '<span class="data-status-icon ' + safeText(item.status) + '">' + (item.status === "available" ? "✓" : "…") + '</span>' +
+            '<div><strong>' + safeText(item.label) + '</strong><span>' + safeText(item.detail) + '</span></div>' +
+          '</div>'
+        ).join("");
+      }
+    }
+
+    function renderTimeline() {
+      const list = document.getElementById('timelineList');
+      list.innerHTML = '';
+      NIGERIA_TIMELINE.forEach((item, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'timeline-item' + (index === state.timelineIndex ? ' active' : '');
+        btn.innerHTML = '<time>' + safeText(item.date) + '</time><strong>' + safeText(item.title) + '</strong><span>' + safeText(item.classification) + ' · [' + safeText(item.source) + ']</span>';
+        btn.addEventListener('click', () => {
+          state.timelineIndex = index;
+          renderTimeline();
+          switchMode('nigeria');
+          selectLocation(index <= 1 ? 'abuja' : 'abuja', true);
+        });
+        list.appendChild(btn);
+      });
+      const current = NIGERIA_TIMELINE[state.timelineIndex];
+      document.getElementById('timelineDetail').innerHTML = '<h4>' + safeText(current.title) + '</h4><p>' + safeText(current.detail) + '</p><span class="source-chip">' + safeText(current.classification) + ' · ' + safeText(current.date) + ' · [' + safeText(current.source) + ']</span>';
+    }
+
+    function meterHTML(prefix, values) {
+      const labels = { trust: 'Trust', reach: 'Reach', follow: 'Follow-Up', coordination: 'Coordination' };
+      return Object.keys(labels).map(key => {
+        const value = Math.max(0, Math.min(100, Math.round(values[key])));
+        return '<div class="meter-row"><label for="' + prefix + '-' + key + '">' + labels[key] + '</label><div class="meter-track" id="' + prefix + '-' + key + '"><div class="meter-fill" style="width:' + value + '%"></div></div><div class="meter-value">' + value + '</div></div>';
+      }).join('');
+    }
+
+    function renderCHW() {
+      const stop = CHW_STOPS[state.chwIndex];
+      state.chwAnswered = false;
+      document.getElementById('chwStepLabel').textContent = 'Stop ' + (state.chwIndex + 1) + ' of ' + CHW_STOPS.length;
+      document.getElementById('chwTitle').textContent = stop.title;
+      document.getElementById('chwScenario').textContent = stop.scenario;
+      document.getElementById('chwFeedback').innerHTML = '';
+      document.getElementById('chwNext').disabled = true;
+      document.getElementById('chwNext').textContent = state.chwIndex === CHW_STOPS.length - 1 ? 'Finish' : 'Next Stop';
+      const choices = document.getElementById('chwChoices');
+      choices.innerHTML = '';
+      stop.choices.forEach(choice => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'choice-btn';
+        btn.textContent = choice.text;
+        btn.addEventListener('click', () => {
+          if (state.chwAnswered) return;
+          state.chwAnswered = true;
+          Array.from(choices.children).forEach(child => child.disabled = true);
+          btn.classList.add(choice.correct ? 'correct' : 'incorrect');
+          const feedback = document.getElementById('chwFeedback');
+          feedback.className = 'feedback ' + (choice.correct ? 'good' : 'bad');
+          feedback.textContent = choice.feedback;
+          if (choice.correct && choice.gains) {
+            Object.keys(state.chwMeters).forEach(key => state.chwMeters[key] = Math.min(100, state.chwMeters[key] + (choice.gains[key] || 0)));
+          }
+          document.getElementById('chwMeters').innerHTML = meterHTML('chw', state.chwMeters);
+          document.getElementById('chwNext').disabled = false;
+        });
+        choices.appendChild(btn);
+      });
+      document.getElementById('chwMeters').innerHTML = meterHTML('chw', state.chwMeters);
+      const routeIds = ['abuja', 'abuja', 'abuja', 'abuja'];
+      if (state.mode !== 'nigeria') switchMode('nigeria', { openTab: 'chw', selectDefaultLocation: false });
+      selectLocation(routeIds[state.chwIndex], true);
+    }
+
+    function resetCHW() {
+      state.chwIndex = 0;
+      state.chwMeters = { trust: 10, reach: 10, follow: 10, coordination: 10 };
+      renderCHW();
+    }
+
+    function buildPolicyGrid() {
+      const grid = document.getElementById('policyGrid');
+      grid.innerHTML = '';
+      POLICY_STRATEGIES.forEach(strategy => {
+        const label = document.createElement('label');
+        label.className = 'policy-toggle';
+        label.innerHTML = '<input type="checkbox" data-policy-id="' + safeText(strategy.id) + '"><span><strong>' + safeText(strategy.label) + '</strong><span>' + safeText(strategy.note) + '</span></span>';
+        grid.appendChild(label);
+      });
+      grid.addEventListener('change', event => {
+        const input = event.target.closest('input[data-policy-id]');
+        if (!input) return;
+        if (input.checked) state.policySelected.add(input.dataset.policyId);
+        else state.policySelected.delete(input.dataset.policyId);
+        updatePolicyLab(input.dataset.policyId);
+      });
+    }
+
+    function calculatePolicyMeters() {
+      const selectedTotals = { trust: 0, reach: 0, follow: 0, coordination: 0 };
+      const maximumTotals = { trust: 0, reach: 0, follow: 0, coordination: 0 };
+
+      POLICY_STRATEGIES.forEach(strategy => {
+        Object.keys(maximumTotals).forEach(key => {
+          maximumTotals[key] += strategy.gains[key] || 0;
+          if (state.policySelected.has(strategy.id)) selectedTotals[key] += strategy.gains[key] || 0;
+        });
+      });
+
+      const meters = {};
+      Object.keys(maximumTotals).forEach(key => {
+        meters[key] = maximumTotals[key] > 0
+          ? Math.round((selectedTotals[key] / maximumTotals[key]) * 100)
+          : 0;
+      });
+      return meters;
+    }
+
+    function calculatePolicyScore() {
+      return Math.min(100, POLICY_STRATEGIES.reduce((total, strategy) => {
+        return total + (state.policySelected.has(strategy.id) ? strategy.weight : 0);
+      }, 0));
+    }
+
+    function updatePolicyLab(lastChangedId = null) {
+      const meters = calculatePolicyMeters();
+      const score = calculatePolicyScore();
+      const label = score === 100
+        ? 'Full policy package'
+        : score < 35
+          ? 'Few elements selected'
+          : score < 70
+            ? 'Partly developed package'
+            : 'Strong policy package';
+      document.getElementById('policyScore').textContent = score + ' / 100';
+      document.getElementById('policyLabel').textContent = label + ' · planning score';
+      document.getElementById('policyMeters').innerHTML = meterHTML('policy', meters);
+      const changed = POLICY_STRATEGIES.find(item => item.id === lastChangedId);
+      const defaultNote = score === 100
+        ? 'All twelve implementation components are active. Together they form the strongest package represented in this project plan.'
+        : 'Select an option to see which delivery problem it addresses.';
+      document.getElementById('policyNote').textContent = changed ? changed.label + ': ' + changed.note : defaultNote;
+
+      const policyLayerInput = document.querySelector('input[data-layer="policy"]');
+      if (policyLayerInput) {
+        policyLayerInput.checked = state.policySelected.size > 0;
+        setLayerVisibility('policy', policyLayerInput.checked);
+      }
+    }
+
+    function selectStrongestPolicyPackage() {
+      state.policySelected = new Set(POLICY_STRATEGIES.map(strategy => strategy.id));
+      document.querySelectorAll('input[data-policy-id]').forEach(input => input.checked = true);
+      updatePolicyLab();
+    }
+
+    function resetPolicyLab() {
+      state.policySelected.clear();
+      document.querySelectorAll('input[data-policy-id]').forEach(input => input.checked = false);
+      updatePolicyLab();
+    }
+
+    function setLayerVisibility(layerName, visible) {
+      const layer = state.layers[layerName];
+      if (!state.map || !layer) return;
+      try {
+        if (visible) layer.addTo(state.map); else state.map.removeLayer(layer);
+      } catch (error) {
+        console.warn('Layer toggle failed for ' + layerName + ':', error);
+      }
+    }
+
+    function updateMarkerVisibility() {
+      if (!state.map || !state.layers.program) return;
+      try {
+        const programEnabled = document.querySelector('input[data-layer="program"]')?.checked !== false;
+        if (!programEnabled) return;
+        state.layers.program.clearLayers();
+        Object.entries(LOCATIONS).forEach(([id, loc]) => {
+          const shouldShow = state.mode === 'compare' || (state.mode === 'rwanda' && loc.country === 'Rwanda') || (state.mode === 'nigeria' && loc.country === 'Nigeria');
+          if (shouldShow && state.markers[id]) state.layers.program.addLayer(state.markers[id]);
+        });
+      } catch (error) {
+        console.warn('Marker visibility update failed:', error);
+      }
+    }
+
+    function initializeMap() {
+      if (!window.L) {
+        activateFallback('Map library unavailable');
+        return;
+      }
+      try {
+        state.map = L.map('map', {
+          center: [-1.9403, 29.8739],
+          zoom: 8,
+          minZoom: 3,
+          maxZoom: 18,
+          zoomControl: true,
+          attributionControl: true
+        });
+
+        let tileLoaded = false;
+        state.tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          subdomains: 'abcd',
+          maxZoom: 20,
+          crossOrigin: true,
+          referrerPolicy: 'no-referrer',
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>'
+        });
+        state.tileLayer.on('load', () => {
+          tileLoaded = true;
+          hideFallback();
+          setMapStatus('online', 'Interactive map online');
+        });
+        state.tileLayer.on('tileerror', () => {
+          if (!tileLoaded) {
+            setMapStatus('offline', navigator.onLine ? 'Base tiles unavailable' : 'Offline');
+            els.fallback.style.zIndex = '0';
+          }
+        });
+        state.tileLayer.addTo(state.map);
+
+        state.layers.boundaries = L.layerGroup().addTo(state.map);
+        state.layers.program = L.layerGroup().addTo(state.map);
+        state.layers.policy = L.layerGroup();
+        state.layers.resources = L.layerGroup();
+        state.layers.storyPath = L.layerGroup();
+
+        Object.entries(LOCATIONS).forEach(([id, loc]) => {
+          const marker = L.marker(loc.coordinates, {
+            title: loc.name + ' — ' + loc.type,
+            keyboard: true,
+            icon: markerIcon(loc, id === state.selectedLocationId)
+          }).bindPopup(popupHTML(loc), { maxWidth: 300 });
+          marker.on('click', () => selectLocation(id, false));
+          state.markers[id] = marker;
+        });
+
+
+        const policyMarkers = [
+          { ...LOCATIONS.kigali, name: 'Rwanda implementation lesson', type: 'Project recommendation', description: 'Sustain national coordination, adolescent delivery, sensitization, missed-girl follow-up, and routine monitoring.', abbreviation: 'P', color: '#e69f00', source: 'S1/S9/S11', year: '2011–2027 evidence and planning' },
+          { name: 'Nigeria sustainability package', country: 'Nigeria', type: 'Project recommendation', description: 'Combine schools, routine clinics, outreach, local communication, financing, tracking, and accountability.', coordinates: [9.082, 8.6753], abbreviation: 'P', color: '#e69f00', source: 'S5/S6/S7', year: '2023–2026', level: 'Country-level project recommendation', extra: 'Project proposal, not a service location.' }
+        ];
+        policyMarkers.forEach(item => {
+          L.marker(item.coordinates, { keyboard: true, icon: markerIcon(item, false, 'policy') }).bindPopup(popupHTML(item)).addTo(state.layers.policy);
+        });
+
+
+        updateBoundaryVisibility();
+        updateMarkerVisibility();
+        renderLocalResourceLayer();
+        state.map.whenReady(() => {
+          setTimeout(() => {
+            state.map.invalidateSize();
+            selectLocation(state.selectedLocationId, false);
+          }, 80);
+        });
+
+        setTimeout(() => {
+          if (!tileLoaded) setMapStatus(navigator.onLine ? '' : 'offline', navigator.onLine ? 'Map loaded; waiting for tiles' : 'Offline');
+        }, 3500);
+      } catch (error) {
+        console.warn('Map initialization failed:', error);
+        state.map = null;
+        activateFallback('Map initialization failed');
+      }
+    }
+
+    function openNotesModal() {
+      state.lastFocused = document.activeElement;
+      els.notesModal.hidden = false;
+      document.getElementById('closeNotesModal').focus();
+    }
+
+    function closeNotesModal() {
+      els.notesModal.hidden = true;
+      if (state.lastFocused && typeof state.lastFocused.focus === 'function') state.lastFocused.focus();
+    }
+
+    function openHpvModal() {
+      state.lastFocused = document.activeElement;
+      els.hpvModal.hidden = false;
+      document.getElementById('closeHpvModal').focus();
+    }
+
+    function closeHpvModal() {
+      els.hpvModal.hidden = true;
+      if (state.lastFocused && typeof state.lastFocused.focus === 'function') state.lastFocused.focus();
+    }
+
+    function wireEvents() {
+      document.querySelectorAll('.mode-btn').forEach(btn => btn.addEventListener('click', () => {
+        const mode = btn.dataset.mode;
+        switchMode(mode, { openTab: state.lastTabByMode[mode] || MODE_CONFIG[mode].defaultTab });
+      }));
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => activateTab(btn.dataset.tab)));
+
+      document.getElementById('tabList').addEventListener('keydown', event => {
+        const tabs = Array.from(document.querySelectorAll('.tab-btn')).filter(btn => !btn.hidden);
+        const index = tabs.indexOf(document.activeElement);
+        if (index < 0) return;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft' || event.key === 'Home' || event.key === 'End') {
+          event.preventDefault();
+          let next = index;
+          if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+          if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+          if (event.key === 'Home') next = 0;
+          if (event.key === 'End') next = tabs.length - 1;
+          tabs[next].focus();
+          activateTab(tabs[next].dataset.tab);
+        }
+      });
+
+      document.querySelectorAll('.location-card').forEach(card => card.addEventListener('click', () => selectLocation(card.dataset.locationId, true)));
+
+      document.getElementById('layerControls').addEventListener('change', event => {
+        const input = event.target.closest('input[data-layer]');
+        if (!input) return;
+        if (input.dataset.layer === 'boundaries') {
+          if (state.map && state.layers.boundaries) {
+            if (input.checked) { state.layers.boundaries.addTo(state.map); updateBoundaryVisibility(); }
+            else state.map.removeLayer(state.layers.boundaries);
+          }
+        } else if (input.dataset.layer === 'program') {
+          if (state.map && state.layers.program) {
+            if (input.checked) { state.layers.program.addTo(state.map); updateMarkerVisibility(); }
+            else state.map.removeLayer(state.layers.program);
+          }
+        } else if (input.dataset.layer === "resources") {
+          const verifiedCount = getResourcesForMode().filter(validResourceRecord).length;
+          if (!verifiedCount) {
+            input.checked = false;
+            updateLocalResourceControl(0);
+            return;
+          }
+          setLayerVisibility("resources", input.checked);
+        } else {
+          setLayerVisibility(input.dataset.layer, input.checked);
+        }
+      });
+
+      document.getElementById('panel-interviews').addEventListener('click', event => {
+        const node = event.target.closest('[data-interview][data-step]');
+        if (node) {
+          const key = node.dataset.interview;
+          state.interviewIndex[key] = Number(node.dataset.step) || 0;
+          renderInterviewPlayers();
+          return;
+        }
+        const navBtn = event.target.closest('[data-interview-nav]');
+        if (navBtn) {
+          const key = navBtn.dataset.interview;
+          const direction = navBtn.dataset.interviewNav === 'next' ? 1 : -1;
+          stepInterview(key, direction);
+        }
+      });
+
+      document.getElementById('startStory').addEventListener('click', startStory);
+      document.getElementById('storyBack').addEventListener('click', () => { if (state.storyIndex > 0) { state.storyIndex--; renderStory(); } });
+      document.getElementById('storyNext').addEventListener('click', () => {
+        if (state.storyIndex < STORY_STEPS.length - 1) { state.storyIndex++; renderStory(); }
+        else {
+          state.storyActive = false;
+          document.getElementById('storyShell').hidden = true;
+          clearRwandaStoryLayer();
+          renderStoryPathNav();
+        }
+      });
+      document.getElementById('storyRestart').addEventListener('click', () => { state.storyActive = true; state.storyIndex = 0; document.getElementById('storyShell').hidden = false; renderStory(); });
+      document.getElementById('storyExit').addEventListener('click', () => {
+        state.storyActive = false;
+        document.getElementById('storyShell').hidden = true;
+        clearRwandaStoryLayer();
+        renderStoryPathNav();
+      });
+
+      document.getElementById('chwNext').addEventListener('click', () => {
+        if (state.chwIndex < CHW_STOPS.length - 1) { state.chwIndex++; renderCHW(); }
+        else {
+          document.getElementById('chwFeedback').className = 'feedback good';
+          document.getElementById('chwFeedback').textContent = 'Journey complete. The strongest pathway combines respectful communication, multiple delivery points, and active follow-up.';
+          document.getElementById('chwNext').disabled = true;
+        }
+      });
+      document.getElementById('chwReset').addEventListener('click', resetCHW);
+      document.getElementById('policySelectAll').addEventListener('click', selectStrongestPolicyPackage);
+      document.getElementById('policyReset').addEventListener('click', resetPolicyLab);
+
+      document.getElementById('resetMap').addEventListener('click', () => switchMode(state.mode, { openTab: state.activeTab }));
+      document.getElementById('closeCompare').addEventListener('click', () => switchMode('rwanda', { openTab: 'overview' }));
+      document.getElementById('mapNotes').addEventListener('click', openNotesModal);
+      document.getElementById('openNotesModal').addEventListener('click', openNotesModal);
+      document.getElementById('closeNotesModal').addEventListener('click', closeNotesModal);
+      els.notesModal.addEventListener('click', event => { if (event.target === els.notesModal) closeNotesModal(); });
+      document.getElementById('openHpvModal').addEventListener('click', openHpvModal);
+      document.getElementById('closeHpvModal').addEventListener('click', closeHpvModal);
+      els.hpvModal.addEventListener('click', event => { if (event.target === els.hpvModal) closeHpvModal(); });
+      document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        if (!els.hpvModal.hidden) closeHpvModal();
+        else if (!els.notesModal.hidden) closeNotesModal();
+      });
+
+      els.mobileMenu.addEventListener('click', () => {
+        const open = !els.sidebar.classList.contains('open');
+        els.sidebar.classList.toggle('open', open);
+        els.mobileMenu.setAttribute('aria-expanded', String(open));
+      });
+      els.closeDrawer.addEventListener('click', () => {
+        els.sidebar.classList.remove('open');
+        els.mobileMenu.setAttribute('aria-expanded', 'false');
+        els.mobileMenu.focus();
+      });
+
+      window.addEventListener('resize', () => { if (state.map) state.map.invalidateSize(); });
+      window.addEventListener('online', () => setMapStatus(state.map ? '' : 'offline', state.map ? 'Connection restored' : 'Connection restored; reload the page to restore the map'));
+      window.addEventListener('offline', () => setMapStatus('offline', 'Offline'));
+    }
+
+    function initializeDashboard() {
+      try {
+        buildSourceList();
+        renderRwandaDeliveryInfrastructure();
+        renderNigeriaRolloutInfrastructure();
+        renderTimeline();
+        renderCHW();
+        buildPolicyGrid();
+        updatePolicyLab();
+        renderDeliveryChain();
+        renderTrustSignals();
+        renderInterviewPlayers();
+        renderStoryPathNav();
+        updateLocalResourceControl(0);
+        wireEvents();
+        switchMode('rwanda', { openTab: 'overview' });
+      } catch (error) {
+        console.warn('Dashboard initialization warning:', error);
+      }
+    }
+
+    initializeDashboard();
+  </script>
+
+  <script
+    src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"
+    onload="initializeMap()"
+    onerror="activateFallback('Leaflet library unavailable')"
+  ></script>
+</body>
+</html>
